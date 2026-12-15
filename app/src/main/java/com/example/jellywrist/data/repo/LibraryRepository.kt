@@ -9,6 +9,8 @@ import com.example.jellywrist.data.db.TrackDao
 import com.example.jellywrist.data.db.TrackEntity
 import com.example.jellywrist.data.db.TrackState
 import com.example.jellywrist.data.jellyfin.JellyfinBackend
+import com.example.jellywrist.data.settings.SyncSettings
+import com.example.jellywrist.sync.SyncControl
 import com.example.jellywrist.util.SyncTrace
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -52,8 +54,8 @@ class LibraryRepository @Inject constructor(
     private val collectionDao: CollectionDao,
     private val trackDao: TrackDao,
     private val collectionTrackDao: CollectionTrackDao,
+    private val syncControl: SyncControl,
 ) {
-
     /** Collections of a given type, sorted by sort name then name. */
     fun observeCollections(type: CollectionType): Flow<List<CollectionEntity>> =
         collectionDao.observeByType(type)
@@ -99,17 +101,22 @@ class LibraryRepository @Inject constructor(
     }
 
     /**
-     * "Sync N random songs": asks the server for [count] random songs
-     * (`sortBy=RANDOM` — the draw is done on the Jellyfin side across the whole library),
-     * materializes them in the **local** pinned collection [RANDOM_COLLECTION_ID], and
-     * lets the sync engine download under budget control (REQ-008).
+     * "Sync N random songs": asks the server for [count] (clamped to
+     * [RANDOM_MIN_COUNT]..[RANDOM_MAX_COUNT]) random songs (`sortBy=RANDOM` — the draw is done
+     * on the Jellyfin side across the whole library), materializes them in the **local** pinned
+     * collection [RANDOM_COLLECTION_ID], and lets the sync engine download under budget control
+     * (REQ-008).
+     *
+     * Guards against 0 tracks returned: returns `Result.success(0)` without creating or pinning an
+     * empty [RANDOM_COLLECTION_ID] collection.
      *
      * Replayable: each call REPLACES the previous draw — outgoing songs lose
      * their reference and will be purged by the recon if they belong to nothing else.
      *
      * @return the number of songs retained
      */
-    suspend fun syncRandomSongs(count: Int = RANDOM_COUNT): Result<Int> = runCatching {
+    suspend fun syncRandomSongs(count: Int = RANDOM_DEFAULT_COUNT): Result<Int> = runCatching {
+        val targetCount = count.coerceIn(RANDOM_MIN_COUNT, RANDOM_MAX_COUNT)
         val session = authRepository.currentSession() ?: error("No session")
         val api = backend.apiClient(session.baseUrl, session.accessToken)
 
@@ -119,8 +126,10 @@ class LibraryRepository @Inject constructor(
             recursive = true,
             sortBy = listOf(ItemSortBy.RANDOM),
             fields = listOf(ItemFields.MEDIA_SOURCES),
-            limit = count,
+            limit = targetCount,
         ).content.items
+
+        if (items.isEmpty()) return@runCatching 0
 
         val tracks = items.map { it.toTrackEntity() }
         val merged = mergeTracks(tracks)
@@ -130,7 +139,7 @@ class LibraryRepository @Inject constructor(
                 CollectionEntity(
                     id = RANDOM_COLLECTION_ID,
                     type = CollectionType.PLAYLIST,
-                    name = "$count random songs",
+                    name = "Random mix ($targetCount)",
                     pinned = true,
                     localOnly = true,
                     estimatedBytes = merged.sumOf { it.sizeBytes },
@@ -145,6 +154,21 @@ class LibraryRepository @Inject constructor(
             },
         )
         merged.size
+    }
+
+    /**
+     * Removes the local random-mix collection and triggers an automatic sync pass so orphaned
+     * tracks are purged without affecting tracks shared with pinned playlists.
+     *
+     * One statement by design: [CollectionTrackEntity]'s foreign key on [CollectionEntity]
+     * is `ON DELETE CASCADE` (Entities.kt), so the single `DELETE` below removes the
+     * collection **and its links atomically** — no window where the links are gone while
+     * the pinned collection still feeds the sync engine (or the reverse).
+     */
+    suspend fun removeRandomMix() {
+        collectionDao.delete(RANDOM_COLLECTION_ID)
+        syncControl.scheduleAutomaticOneShot()
+        SyncTrace.i("removeRandomMix cleared $RANDOM_COLLECTION_ID")
     }
 
     /**
@@ -383,13 +407,16 @@ class LibraryRepository @Inject constructor(
 
     companion object {
         /** Stable identifier of the "random songs" local collection. */
-        const val RANDOM_COLLECTION_ID = "local-random-songs"
+        const val RANDOM_COLLECTION_ID = com.example.jellywrist.wire.WireLocalCollectionIds.LOCAL_RANDOM_MIX
 
-        /** Display name (library + tile) of the random collection. */
-        const val RANDOM_COLLECTION_NAME = "500 random songs"
-
-        /** Default draw size — product request from 2026-08-08. */
-        const val RANDOM_COUNT = 500
+        /**
+         * Aliases of [SyncSettings]'s bounds, so the draw clamp and the persisted
+         * preference clamp cannot drift. Public names preserved for call sites/tests.
+         */
+        const val RANDOM_MIN_COUNT = SyncSettings.MIN_RANDOM_MIX_COUNT
+        const val RANDOM_DEFAULT_COUNT = SyncSettings.DEFAULT_RANDOM_MIX_COUNT
+        const val RANDOM_MAX_COUNT = SyncSettings.MAX_RANDOM_MIX_COUNT
+        val RANDOM_PRESETS: List<Int> = listOf(50, 100, 150, 200)
 
         /** Trade-off: large enough to limit Wi-Fi round-trips, bounded in memory. */
         private const val PAGE_SIZE = 200

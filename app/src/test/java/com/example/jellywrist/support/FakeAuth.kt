@@ -66,6 +66,15 @@ class FakeSettingsRepository : SettingsRepository {
         current.value = current.value.copy(pinnedCertificateSha256 = sha256)
     }
 
+    override suspend fun setRandomMixCount(count: Int) {
+        current.value = current.value.copy(
+            randomMixCount = count.coerceIn(
+                SyncSettings.MIN_RANDOM_MIX_COUNT,
+                SyncSettings.MAX_RANDOM_MIX_COUNT,
+            ),
+        )
+    }
+
     override suspend fun clear() {
         current.value = SyncSettings.DEFAULT
     }

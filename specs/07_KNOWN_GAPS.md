@@ -4,18 +4,25 @@
 
 ## Open gaps
 
-### GAP-005 — Collection pin limit and large-library UX remain open
+### GAP-005 — Collection pin limit remains open (large-library UX mitigated)
 - Type: product uncertainty
-- Description: The collection pin limit and the UX for large libraries on a small screen are still
-  open. Two items originally listed here are settled: the final app name/icon by DEC-012, and
-  default sync periodicity as a user setting (6–168 h, default 24 h).
-- Evidence/sources: PLAN.md §12; DEC-012; `SettingsRepository.kt`, `SyncScheduler.kt` [VERIFIED].
-- Why it matters: A pin cap affects storage planning and the browse UX; it does not block the
-  shipped functionality.
+- Description: Large-library UX on small Wear OS screens is substantially mitigated by `DEC-017`
+  (segmented `BrowseScreen` with no flat Songs dump, bounded display windows of `40` collections /
+  `30` detail tracks / `15` active sync tracks / `10` random-mix previews, and `RANDOM_MAX_COUNT = 200`
+  with selected-playlist budget priority). Whether to enforce an explicit maximum number of pinned
+  collections (beyond the user-configured storage quota) remains open. Two items originally listed
+  here were settled earlier: the final app name/icon by DEC-012, and default sync periodicity as a
+  user setting (6–168 h, default 24 h).
+- Evidence/sources: PLAN.md §12; DEC-012; DEC-017; `BrowseViewModel.kt`, `CollectionDetailViewModel.kt`,
+  `SyncViewModel.kt`, `RandomMixViewModel.kt`, `LibraryRepository.kt`, `SettingsRepository.kt`,
+  `SyncScheduler.kt` [VERIFIED].
+- Why it matters: An explicit pin cap would bound total metadata sync work per pass; storage
+  usage itself is already bounded by the user quota (`BudgetPlanner`) and the `<= 200` random-mix cap.
 - Work blocked: Later product polish only.
-- Resolution needed: Human product decision in a future milestone.
+- Resolution needed: Human product decision in a future milestone (whether a hard pin-count cap is
+  wanted beyond quota).
 - Owner: nicolasestrem
-- Status: OPEN
+- Status: OPEN — large-library UX mitigated (DEC-017); explicit pin limit open.
 
 ### GAP-007 — Lite flavor feature set and mechanism undefined
 - Type: product ambiguity
@@ -100,6 +107,71 @@
   unproven, and no fix should be guessed at.
 - Owner: nicolasestrem
 - Status: OPEN — instrumented, awaiting a captured occurrence.
+
+### GAP-018 — Failed random-mix refresh still launches the previous mix's sync
+- Type: correctness defect
+- Description: When a random-mix refresh fails, the coordinator still launches a sync for the
+  prior mix, so a stale mix can be synced even though the refresh the user asked for never
+  happened.
+- Evidence/sources: Review pass 2026-12-15 @ head `c2ab7eb` [REVIEW — static finding, not yet
+  covered by a failing test].
+- Why it matters: The watch downloads and stores tracks the user no longer asked for, and the
+  queued sync is indistinguishable from a wanted one.
+- Work blocked: Nothing.
+- Status: RESOLVED in `43e57db` — failed and empty draws do not schedule sync; coordinator and ViewModel regression tests pass.
+
+### GAP-019 — `NowPlayingPill` icon has a misleading accessibility description
+- Type: accessibility defect
+- Description: The pill's icon is described as Play or Pause, but the control opens the player
+  instead of toggling playback, so screen-reader users get a misleading action cue.
+- Evidence/sources: Review pass 2026-12-15 @ head `c2ab7eb` [REVIEW].
+- Why it matters: Small fix, but user-facing accessibility on a pervasive control.
+- Work blocked: Nothing.
+- Resolution: The button announces its navigation action and the icon is decorative; two instrumented tests passed on a physical watch.
+- Owner: nicolasestrem
+- Status: RESOLVED in `43e57db`.
+
+### GAP-020 — Pin runs before the consent check (pre-existing; conflicts DEC-017)
+- Type: conformance defect (pre-existing)
+- Description: The pin flow performs the pin before the consent check runs, conflicting with
+  DEC-017's ordering rule that consent checks precede Room mutations
+  (`KeepOnWatchCoordinator.request(onAuthorized)`). The behaviour predates the 2026-12-15 review
+  that surfaced it.
+- Evidence/sources: Review pass 2026-12-15 @ head `c2ab7eb`; DEC-017 decision point 5 [REVIEW].
+- Why it matters: State is mutated for content the user may never consent to keep.
+- Work blocked: Nothing.
+- Resolution needed: Reorder the pin flow so the consent check gates the mutation.
+- Owner: nicolasestrem
+- Status: OPEN
+
+### GAP-021 — `PlayerScreen` uses `verticalScroll`, conflicting with DEC-017 scrollable discipline
+- Type: UI conformance defect
+- Description: The player screen scrolls via Compose `verticalScroll` instead of the DEC-017
+  `WatchScreenColumn` (`ScreenScaffold` + `TransformingLazyColumn`) discipline, and the scroll
+  container consumes rotary crown input on the empty state, where DEC-017 instead expects crown
+  volume and the empty-state quick links to work.
+- Evidence/sources: Review pass 2026-12-15 @ head `c2ab7eb`; DEC-017 decision point 3 [REVIEW].
+- Why it matters: Crown behaviour on the player deviates from the locked design.
+- Work blocked: Nothing.
+- Resolution needed: Migrate the player to the DEC-017 scrollable discipline (or record a
+  deliberate exception in a decision), then confirm crown behaviour on the empty state.
+- Owner: nicolasestrem
+- Status: OPEN
+
+### GAP-022 — DEC-017 on-device acceptance is only partially verified
+- Type: verification gap
+- Description: Evidence from a physical Wear OS device (API 36): all 17 instrumented tests
+  passed and cold start succeeded [VERIFIED 2026-12-15 @ head `c2ab7eb`]. Still unverified on
+  device: the signed-in deep links (`sessionActivity`, download notification, tile), the
+  signed-in end-to-end playback/download path (see GAP-015), and a visual/crown inspection of
+  the redesigned screens (crown volume, `NowPlayingPill`, empty state).
+- Evidence/sources: Instrumented-test run (17/17) and cold start on a physical device, API 36
+  [VERIFIED]; the remaining items were not exercised.
+- Work blocked: Nothing; the acceptance run itself.
+- Resolution needed: One signed-in device pass covering deep links, playback/download, and a
+  visual/crown checklist.
+- Owner: nicolasestrem
+- Status: OPEN — needs a signed-in device pass.
 
 ## Deferred items
 

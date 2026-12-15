@@ -29,43 +29,66 @@
     <string name="onboarding_error_invalid_address">Invalid address.</string>
     <string name="onboarding_error_server_unreachable">Server unreachable.</string>
     <string name="onboarding_error_enter_address">Enter an address.</string>
-    <!-- Settings -->
-    <string name="settings_section_storage">Storage</string>
-    <string name="settings_section_sync">Sync</string>
-    <string name="settings_section_log">Sync log</string>
-    <string name="settings_section_account">Account</string>
-    <string name="settings_charging_only">Only while charging</string>
-    <string name="settings_unmetered_only">Unmetered Wi-Fi only</string>
-    <string name="settings_periodicity">Frequency: every %1$dh</string>
-    <string name="settings_sign_out">Sign out</string>
-    <string name="settings_available">Free: %1$s</string>
-    <string name="settings_decrease_quota">Decrease storage quota</string>
-    <string name="settings_increase_quota">Increase storage quota</string>
-    <string name="settings_decrease_periodicity">Decrease sync frequency</string>
-    <string name="settings_increase_periodicity">Increase sync frequency</string>
 
+    <!-- Classified errors -->
+    <string name="error_auth_expired">Session expired. Sign in again.</string>
+    <string name="error_not_found">Not found on server.</string>
+    <string name="error_server">Server error. Try again later.</string>
+    <string name="error_http">Server request failed.</string>
+    <string name="error_untrusted_cert">Server certificate not trusted.</string>
+    <string name="error_offline">Watch is offline.</string>
+    <string name="error_unreachable">Cannot reach server.</string>
+    <string name="error_unexpected">Something went wrong.</string>
+    <string name="error_retry">Retry</string>
+    <string name="error_sign_in_again">Settings</string>
 
-    <!-- Downloads -->
-    <string name="download_notification_channel">Downloads</string>
-    <string name="downloads_section_pending">Pending (%1$d)</string>
-    <string name="downloads_section_downloading">Downloading (%1$d)</string>
-    <string name="downloads_section_ready">Ready (%1$d)</string>
-    <string name="downloads_section_errors">Errors (%1$d)</string>
-    <string name="downloads_empty">No downloads</string>
-    <string name="downloads_remove_track">Remove downloaded track</string>
-    <string name="downloads_sync_button">Sync now</string>
-    <string name="downloads_syncing">Syncing…</string>
-    <string name="downloads_queued">Sync queued</string>
-    <string name="downloads_paused">Paused — will resume</string>
-    <string name="downloads_unplayable">Not playable</string>
-    <string name="downloads_budget_label">Budget</string>
-    <string name="downloads_storage_total">of %1$s</string>
-    <string name="downloads_metered_warning">No Wi-Fi: syncing will use the metered network (Bluetooth proxy) and will be slow. Continue?</string>
-    <string name="downloads_metered_confirm">Continue anyway</string>
-    <string name="collection_detail_refresh_error">Refresh failed: %1$s</string>
-    <string name="downloads_metered_cancel">Cancel</string>
+    <!-- Random mix & status labels -->
+    <string name="random_mix_title">Random mix</string>
+    <plurals name="random_mix_tracks_badge">
+        <item quantity="one">%1$d track</item>
+        <item quantity="other">%1$d tracks</item>
+    </plurals>
+    <string name="random_mix_off">Off</string>
+    <string name="random_mix_not_synced">Not synced yet</string>
+    <string name="random_mix_pick_label">Track limit</string>
+    <string name="random_mix_sync">Sync Mix</string>
+    <string name="random_mix_reshuffle">Reshuffle</string>
+    <string name="random_mix_play">Play Mix</string>
+    <string name="random_mix_remove">Remove Mix</string>
+    <string name="random_mix_view_all">View all tracks</string>
+    <string name="random_mix_empty_server">No tracks found on server</string>
+    <plurals name="random_mix_ready_count">
+        <item quantity="one">%1$d ready</item>
+        <item quantity="other">%1$d ready</item>
+    </plurals>
 
-    <!-- Library -->
+    <plurals name="status_ready_fraction">
+        <item quantity="one">%1$d/%2$d ready</item>
+        <item quantity="other">%1$d/%2$d ready</item>
+    </plurals>
+    <string name="status_downloading_fraction">Downloading %1$d/%2$d</string>
+    <string name="status_waiting_wifi">Waiting for Wi-Fi</string>
+    <string name="status_waiting_charger">Waiting for charger</string>
+    <string name="status_waiting_space">Waiting for space</string>
+    <plurals name="status_errors_count">
+        <item quantity="one">%1$d error</item>
+        <item quantity="other">%1$d errors</item>
+    </plurals>
+    <string name="status_synced">Synced</string>
+    <string name="status_sync_failed">Sync failed</string>
+
+    <!-- Hub -->
+    <string name="hub_player_title">Audio Player</string>
+    <string name="hub_player_subtitle">Tap to open player</string>
+    <string name="hub_on_your_watch">On Your Watch</string>
+    <string name="hub_get_started_title">No music on watch</string>
+    <string name="hub_get_started_hint">Pin a playlist or create a random mix.</string>
+    <string name="hub_browse_playlists">Browse Playlists</string>
+    <string name="hub_browse_library">Browse Library</string>
+    <string name="hub_random_mix">Random Mix</string>
+    <string name="hub_storage_sync">Sync &amp; Storage</string>
+
+    <!-- Browse -->
     <string name="library_empty">Nothing here</string>
     <string name="library_tab_playlists">Playlists</string>
     <string name="library_tab_albums">Albums</string>
@@ -74,19 +97,27 @@
         <item quantity="one">%1$d track</item>
         <item quantity="other">%1$d tracks</item>
     </plurals>
-    <string name="library_tab_songs">Songs</string>
-    <string name="library_random_sync_label">Sync random songs:</string>
-    <plurals name="library_random_sync_done">
-        <item quantity="one">%1$d song queued — see Downloads</item>
-        <item quantity="other">%1$d songs queued — see Downloads</item>
+    <plurals name="show_more_remaining">
+        <item quantity="one">Show more (%1$d left)</item>
+        <item quantity="other">Show more (%1$d left)</item>
     </plurals>
-    <string name="library_nav_downloads">Downloads</string>
-    <string name="library_nav_settings">Settings</string>
-    <string name="downloads_battery_warning">Low battery — start anyway?</string>
-    <string name="downloads_battery_confirm">Start</string>
+
+    <!-- Collection detail -->
+    <string name="collection_detail_empty">No tracks</string>
+    <plurals name="collection_detail_size">
+        <item quantity="one">%1$s · %2$d track</item>
+        <item quantity="other">%1$s · %2$d tracks</item>
+    </plurals>
+    <string name="collection_detail_keep">Keep on watch</string>
+    <string name="collection_detail_remove">Remove from watch</string>
+    <string name="collection_detail_play">Play</string>
+    <plurals name="collection_detail_unsupported_notice">
+        <item quantity="one">%1$d track can\'t be played on this watch</item>
+        <item quantity="other">%1$d tracks can\'t be played on this watch</item>
+    </plurals>
 
     <!-- Player -->
-    <string name="player_empty">Nothing playing.\nPick a collection from the library.</string>
+    <string name="player_empty">Nothing playing.\nPick a collection or start a mix.</string>
     <string name="player_unknown_title">Unknown title</string>
     <string name="player_previous">Previous track</string>
     <string name="player_play">Play</string>
@@ -95,17 +126,57 @@
     <string name="player_shuffle">Shuffle</string>
     <string name="player_repeat">Repeat playlist</string>
     <string name="player_repeat_one">Repeat track</string>
+    <string name="player_open_browse">Browse Library</string>
+    <string name="player_open_random_mix">Random Mix</string>
 
+    <!-- Sync & Downloads -->
+    <string name="download_notification_channel">Downloads</string>
+    <string name="downloads_empty">No pending downloads</string>
+    <string name="downloads_sync_button">Sync now</string>
+    <string name="downloads_syncing">Syncing…</string>
+    <string name="downloads_queued">Sync queued</string>
+    <string name="downloads_paused">Paused — will resume</string>
+    <string name="downloads_storage_total">of %1$s</string>
+    <string name="downloads_metered_warning">No Wi-Fi: syncing will use the metered network (Bluetooth proxy) and will be slow. Continue?</string>
+    <string name="downloads_metered_confirm">Continue anyway</string>
+    <string name="downloads_battery_warning">Low battery — start anyway?</string>
+    <string name="downloads_battery_confirm">Start</string>
 
-    <!-- Collection detail -->
-    <string name="collection_detail_empty">No tracks</string>
-    <plurals name="collection_detail_size">
-        <item quantity="one">%1$s · %2$d track</item>
-        <item quantity="other">%1$s · %2$d tracks</item>
+    <string name="sync_section_downloading">Downloading / Queued (%1$d)</string>
+    <plurals name="sync_more_queued">
+        <item quantity="one">+%1$d more queued</item>
+        <item quantity="other">+%1$d more queued</item>
     </plurals>
-    <string name="collection_detail_pin_toggle">Sync to watch</string>
+    <string name="sync_section_waiting_space">Waiting for space (%1$d)</string>
+    <string name="sync_adjust_quota">Adjust storage quota</string>
+    <string name="sync_section_errors">Errors (%1$d)</string>
+    <string name="sync_view_log">View sync log</string>
 
-    <!-- Byte units (localised — previously leaked as "Go/Mo" in the EN build) -->
+    <!-- Settings -->
+    <string name="library_nav_settings">Settings</string>
+    <string name="settings_section_storage">Storage</string>
+    <string name="settings_section_log">Sync log</string>
+    <string name="settings_charging_only">Only while charging</string>
+    <string name="settings_unmetered_only">Wi-Fi only</string>
+    <string name="settings_periodicity">Check every %1$dh</string>
+    <string name="settings_sign_out">Sign out</string>
+    <string name="settings_sign_out_confirm_title">Sign out?</string>
+    <string name="settings_sign_out_confirm_body">Removes your session and all downloaded music from this watch.</string>
+    <string name="settings_available">Free on watch: %1$s</string>
+    <string name="settings_used_label">Used</string>
+    <string name="settings_decrease_quota">Decrease storage quota</string>
+    <string name="settings_increase_quota">Increase storage quota</string>
+    <string name="settings_over_quota_warning">Used storage exceeds your quota. Existing tracks stay on this watch, while new downloads pause until space is freed or the quota is raised.</string>
+    <string name="settings_log_empty">No sync runs yet</string>
+    <string name="settings_log_outcome_success">Completed</string>
+    <string name="settings_log_outcome_partial">Partial</string>
+    <string name="settings_log_outcome_failed">Failed</string>
+    <plurals name="settings_log_deferred">
+        <item quantity="one">%1$d deferred</item>
+        <item quantity="other">%1$d deferred</item>
+    </plurals>
+
+    <!-- Byte units -->
     <string name="unit_bytes_gb">GB</string>
     <string name="unit_bytes_mb">MB</string>
     <string name="unit_bytes_kb">KB</string>

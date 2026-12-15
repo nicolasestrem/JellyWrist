@@ -99,6 +99,7 @@ class CompanionCommandHandlerTest {
                 collectionDao = collectionDao,
                 trackDao = trackDao,
                 collectionTrackDao = FakeCollectionTrackDao(collectionDao, trackDao),
+                syncControl = syncControl,
             ),
             collectionDao = collectionDao,
             syncControl = syncControl,

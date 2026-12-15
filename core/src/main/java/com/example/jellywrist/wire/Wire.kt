@@ -80,6 +80,19 @@ object WireSyncBlockers {
 }
 
 /**
+ * Well-known collection ids that travel on the wire without a server-side counterpart.
+ *
+ * The watch stores these rows with a fixed English placeholder name (they are created
+ * locally, not fetched from Jellyfin), so a peer must not present the stored [WirePinnedCollection.name]
+ * to the user: it matches on the id and renders its own localized label instead — exactly
+ * what the watch UI does for the same rows.
+ */
+object WireLocalCollectionIds {
+    /** The watch's local random mix (watch-side `LibraryRepository.RANDOM_COLLECTION_ID`). */
+    const val LOCAL_RANDOM_MIX = "local-random-songs"
+}
+
+/**
  * JSON for the wire protocol.
  *
  * `ignoreUnknownKeys`: a newer peer that adds a field does not break an older peer

@@ -27,6 +27,7 @@
     <string name="browse_library">Browse library</string>
     <string name="pinned_collections">Pinned collections</string>
     <string name="no_pinned_collections">No pinned collections.</string>
+    <string name="random_mix_title">Random mix</string>
     <string name="sign_out">Sign out</string>
     <string name="playlists">Playlists</string>
     <string name="albums">Albums</string>

@@ -2,399 +2,308 @@ package com.example.jellywrist.ui.screens.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.BatteryChargingFull
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Cloud
-import androidx.compose.material.icons.rounded.CloudOff
-import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Logout
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Storage
-import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
-import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
+import androidx.wear.compose.material3.AlertDialog
+import androidx.wear.compose.material3.AlertDialogDefaults
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.ScreenScaffold
+import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.SwitchButton
+import androidx.wear.compose.material3.SwitchButtonDefaults
 import androidx.wear.compose.material3.Text
-import androidx.wear.compose.material3.TimeText
+import androidx.wear.compose.material3.lazy.rememberTransformationSpec
+import androidx.wear.compose.material3.lazy.transformedHeight
 import com.example.jellywrist.R
-import com.example.jellywrist.data.db.SyncOutcome
-import com.example.jellywrist.ui.components.AuroraChip
-import com.example.jellywrist.ui.components.SectionHeader
-import com.example.jellywrist.ui.components.StorageGauge
+import com.example.jellywrist.playback.PlayerUiSnapshot
+import com.example.jellywrist.ui.components.NowPlayingPill
+import com.example.jellywrist.ui.components.WatchCard
+import com.example.jellywrist.ui.components.WatchRow
+import com.example.jellywrist.ui.components.WatchRowStyle
+import com.example.jellywrist.ui.components.WatchScreenColumn
 import com.example.jellywrist.ui.components.formatBytes
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /**
- * Settings screen — Aurora UI (PLAN.md §8 task 13).
- *
- * Scrollable sections via [ScalingLazyColumn] in a [ScreenScaffold] (scroll state
- * is wired to the time header):
- * 1. Storage — annular gauge (used / quota) + quota stepper (+/- 1 GB);
- * 2. Sync — charging only, Wi-Fi unmetered, periodicity;
- * 3. Sync log — tinted vector icon by outcome + summary;
- * 4. Account — user / server, then sign-out (error red).
- *
- * Shared `ui.components` (Aurora): [SectionHeader], [StorageGauge],
- * [AuroraChip], [formatBytes]. Wear Compose Material3 does not offer a `TextField`:
- * numeric settings (quota, periodicity) use +/- button steppers.
+ * Focused Settings screen:
+ * - `NowPlayingPill` when playback queue is active
+ * - Non-interactive Account card
+ * - Full-width Wear M3 `SwitchButton` toggles (multi-line capable, zero truncation)
+ * - Clickable periodicity stepper row (`6 / 12 / 24 / 48 / 168`)
+ * - `"Storage"` -> `settings/storage`
+ * - `"Sync log"` -> `settings/log`
+ * - `"Sign out"` -> Wear `AlertDialog` confirmation
  */
 @Composable
 fun SettingsScreen(
     state: SettingsUiState,
-    onQuotaChange: (Long) -> Unit,
+    playerSnapshot: PlayerUiSnapshot,
+    onOpenPlayer: () -> Unit,
     onRequiresChargingChange: (Boolean) -> Unit,
     onUnmeteredOnlyChange: (Boolean) -> Unit,
-    onPeriodicityChange: (Int) -> Unit,
+    onCyclePeriodicity: () -> Unit,
+    onOpenStorage: () -> Unit,
+    onOpenSyncLog: () -> Unit,
     onSignOut: () -> Unit,
 ) {
-    val scrollState = rememberScalingLazyListState()
+    val transformationSpec = rememberTransformationSpec()
+    var showSignOutConfirm by remember { mutableStateOf(false) }
+    val switchColors = SwitchButtonDefaults.switchButtonColors(
+        checkedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        checkedContentColor = MaterialTheme.colorScheme.onSurface,
+        checkedIconColor = MaterialTheme.colorScheme.primary,
+        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+        checkedThumbIconColor = MaterialTheme.colorScheme.primary,
+        checkedTrackColor = MaterialTheme.colorScheme.primary,
+        checkedTrackBorderColor = MaterialTheme.colorScheme.primary,
+        uncheckedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+        uncheckedContentColor = MaterialTheme.colorScheme.onSurface,
+        uncheckedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 
-    ScreenScaffold(
-        scrollState = scrollState,
-        timeText = { TimeText() },
-    ) {
-        ScalingLazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            state = scrollState,
-            horizontalAlignment = Alignment.CenterHorizontally,
-            contentPadding = PaddingValues(
-                top = 8.dp,
-                bottom = 40.dp,
-                start = 12.dp,
-                end = 12.dp,
-            ),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            // --- Storage ----------------------------------------------------
-            item {
-                SectionHeader(
-                    title = stringResource(R.string.settings_section_storage),
-                    icon = Icons.Rounded.Storage,
+    WatchScreenColumn {
+        if (playerSnapshot.hasQueue) {
+            item(key = "settings_now_playing", contentType = "now_playing_pill") {
+                NowPlayingPill(
+                    title = playerSnapshot.title,
+                    isPlaying = playerSnapshot.isPlaying,
+                    onClick = onOpenPlayer,
+                    modifier = Modifier.transformedHeight(this, transformationSpec),
+                    transformation = SurfaceTransformation(transformationSpec),
                 )
             }
-            item {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+        }
+
+        // Non-interactive Account Card
+        item(key = "settings_account", contentType = "account_card") {
+            WatchCard(
+                modifier = Modifier.transformedHeight(this, transformationSpec),
+                transformation = SurfaceTransformation(transformationSpec),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    StorageGauge(
-                        usedBytes = state.usedBytes,
-                        totalBytes = state.settings.quotaBytes,
-                        center = {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = formatBytes(state.usedBytes),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                                Text(
-                                    text = formatBytes(state.settings.quotaBytes),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        },
+                    Icon(
+                        imageVector = Icons.Rounded.Cloud,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
                     )
-                    Text(
-                        text = stringResource(
-                            R.string.settings_available,
-                            formatBytes(state.availableDiskBytes),
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            item {
-                QuotaStepper(
-                    quotaBytes = state.settings.quotaBytes,
-                    onQuotaChange = onQuotaChange,
-                )
-            }
-
-            // --- Sync -------------------------------------------------------
-            item {
-                SectionHeader(
-                    title = stringResource(R.string.settings_section_sync),
-                    icon = Icons.Rounded.Sync,
-                )
-            }
-            item {
-                ToggleChip(
-                    label = stringResource(R.string.settings_charging_only),
-                    checked = state.settings.requiresCharging,
-                    onCheckedChange = onRequiresChargingChange,
-                    leadingIcon = Icons.Rounded.BatteryChargingFull,
-                )
-            }
-            item {
-                ToggleChip(
-                    label = stringResource(R.string.settings_unmetered_only),
-                    checked = state.settings.unmeteredOnly,
-                    onCheckedChange = onUnmeteredOnlyChange,
-                    leadingIcon = Icons.Rounded.Wifi,
-                )
-            }
-            item {
-                PeriodicityStepper(
-                    periodicityHours = state.settings.periodicityHours,
-                    onPeriodicityChange = onPeriodicityChange,
-                )
-            }
-
-            // --- Sync log ---------------------------------------------------
-            if (state.syncLog.isNotEmpty()) {
-                item {
-                    SectionHeader(
-                        title = stringResource(R.string.settings_section_log),
-                        icon = Icons.Rounded.History,
-                    )
-                }
-                state.syncLog.forEach { entry ->
-                    item {
-                        SyncLogRow(entry)
-                    }
-                }
-            }
-
-            // --- Account ----------------------------------------------------
-            item {
-                SectionHeader(
-                    title = stringResource(R.string.settings_section_account),
-                    icon = Icons.Rounded.Person,
-                )
-            }
-            item {
-                AuroraChip(
-                    label = state.userName ?: "—",
-                    onClick = {},
-                    secondaryLabel = state.serverName,
-                    leadingIcon = Icons.Rounded.Cloud,
-                    enabled = false,
-                )
-            }
-
-            // --- Sign-out ---------------------------------------------------
-            item {
-                Spacer(Modifier.height(4.dp))
-                if (state.signingOut) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        CircularProgressIndicator(modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = stringResource(R.string.settings_sign_out),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            text = state.userName ?: "—",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
-                    }
-                } else {
-                    Button(
-                        onClick = onSignOut,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.error,
-                            contentColor = MaterialTheme.colorScheme.onError,
-                        ),
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Rounded.Logout,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
+                        state.serverName?.takeIf { it.isNotBlank() }?.let { server ->
+                            Text(
+                                text = server,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
-                            Spacer(Modifier.width(8.dp))
-                            Text(text = stringResource(R.string.settings_sign_out))
                         }
                     }
                 }
             }
         }
-    }
-}
 
-/**
- * Quota stepper: +/- buttons in 1 GB increments (1_073_741_824 bytes).
- *
- * On Wear OS, a finger slider is unreliable on a round screen; incremental
- * buttons are. Removal is bounded to 1 GB minimum (REQ-007 / PLAN.md §4.4).
- */
-@Composable
-private fun QuotaStepper(quotaBytes: Long, onQuotaChange: (Long) -> Unit) {
-    val step = 1_073_741_824L // 1 GB
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Button(onClick = { onQuotaChange((quotaBytes - step).coerceAtLeast(step)) }) {
-            Icon(
-                imageVector = Icons.Rounded.Remove,
-                contentDescription = stringResource(R.string.settings_decrease_quota),
-            )
-        }
-        Text(
-            text = formatBytes(quotaBytes),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Button(onClick = { onQuotaChange(quotaBytes + step) }) {
-            Icon(
-                imageVector = Icons.Rounded.Add,
-                contentDescription = stringResource(R.string.settings_increase_quota),
-            )
-        }
-    }
-}
-
-/**
- * Periodicity stepper: cycles through the usual steps 6 / 12 / 24 / 48 / 168 h
- * (weekly). REQ-007. Displays the localized label `settings_periodicity`.
- */
-@Composable
-private fun PeriodicityStepper(periodicityHours: Int, onPeriodicityChange: (Int) -> Unit) {
-    val steps = listOf(6, 12, 24, 48, 168)
-    val currentIndex = steps.indexOfFirst { it >= periodicityHours }
-        .let { if (it < 0) steps.lastIndex else it }
-
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Button(onClick = { onPeriodicityChange(steps[(currentIndex - 1).coerceAtLeast(0)]) }) {
-            Icon(
-                imageVector = Icons.Rounded.Remove,
-                contentDescription = stringResource(R.string.settings_decrease_periodicity),
-            )
-        }
-        Text(
-            text = stringResource(R.string.settings_periodicity, periodicityHours),
-            style = MaterialTheme.typography.bodySmall,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Button(onClick = { onPeriodicityChange(steps[(currentIndex + 1).coerceAtMost(steps.lastIndex)]) }) {
-            Icon(
-                imageVector = Icons.Rounded.Add,
-                contentDescription = stringResource(R.string.settings_increase_periodicity),
-            )
-        }
-    }
-}
-
-/**
- * Toggle row: [AuroraChip] (leading icon + label) with a Wear M3 [SwitchButton]
- * in the `trailing` slot. The chip body also toggles the switch for
- * a comfortable touch zone on the round screen.
- */
-@Composable
-private fun ToggleChip(
-    label: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    leadingIcon: ImageVector,
-) {
-    AuroraChip(
-        label = label,
-        onClick = { onCheckedChange(!checked) },
-        leadingIcon = leadingIcon,
-        trailing = {
-            // The label is carried by the chip body; [SwitchButton] 1.6.2
-            // requires a `label` slot, so we pass an empty one to keep only
-            // the round toggle in the trailing slot.
+        // Full-width Wear M3 SwitchButton: Only while charging
+        item(key = "settings_charging_only", contentType = "switch_button") {
             SwitchButton(
-                checked = checked,
-                onCheckedChange = onCheckedChange,
-                label = {},
+                checked = state.settings.requiresCharging,
+                onCheckedChange = onRequiresChargingChange,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .transformedHeight(this, transformationSpec),
+                colors = switchColors,
+                transformation = SurfaceTransformation(transformationSpec),
+                icon = {
+                    Icon(
+                        imageVector = Icons.Rounded.BatteryChargingFull,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                    )
+                },
+                label = {
+                    Text(
+                        text = stringResource(R.string.settings_charging_only),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
             )
-        },
-    )
-}
+        }
 
-/**
- * Sync log row: tinted vector icon by outcome ([SyncOutcome]),
- * start time + stats (+/-) on the main line, and `message` as a secondary
- * summary (bodySmall / onSurfaceVariant). Replaces unicode glyphs (✓ ◐ ⏸ ✗)
- * with Material icons (DEC-005, PLAN.md §4.2 point 7).
- */
-@Composable
-private fun SyncLogRow(entry: SyncLogEntry) {
-    // "HH:mm" is locale-independent (24 h, digits); Locale.US avoids the
-    // non-observable locale read in a composable (NonObservableLocale rule).
-    val dateFormat = SimpleDateFormat("HH:mm", Locale.US)
-    val time = dateFormat.format(Date(entry.startedAtEpochMs))
-
-    val (outcomeIcon, outcomeTint) = when (entry.outcome) {
-        SyncOutcome.SUCCESS -> Icons.Rounded.Check to MaterialTheme.colorScheme.tertiary
-        SyncOutcome.PARTIAL -> Icons.Rounded.Sync to MaterialTheme.colorScheme.primary
-        SyncOutcome.PAUSED -> Icons.Rounded.CloudOff to MaterialTheme.colorScheme.onSurfaceVariant
-        SyncOutcome.FAILED -> Icons.Rounded.ErrorOutline to MaterialTheme.colorScheme.error
-    }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = outcomeIcon,
-            contentDescription = null,
-            tint = outcomeTint,
-            modifier = Modifier.size(20.dp),
-        )
-        Spacer(Modifier.width(10.dp))
-        Column {
-            Text(
-                text = "$time  +${entry.added} −${entry.removed}",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+        // Full-width Wear M3 SwitchButton: Wi-Fi only
+        item(key = "settings_unmetered_only", contentType = "switch_button") {
+            SwitchButton(
+                checked = state.settings.unmeteredOnly,
+                onCheckedChange = onUnmeteredOnlyChange,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .transformedHeight(this, transformationSpec),
+                colors = switchColors,
+                transformation = SurfaceTransformation(transformationSpec),
+                icon = {
+                    Icon(
+                        imageVector = Icons.Rounded.Wifi,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                    )
+                },
+                label = {
+                    Text(
+                        text = stringResource(R.string.settings_unmetered_only),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
             )
-            entry.message?.let { message ->
-                Text(
-                    text = message,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+        }
+
+        // Periodicity clickable row
+        item(key = "settings_periodicity", contentType = "action_row") {
+            WatchRow(
+                label = stringResource(R.string.settings_periodicity, state.settings.periodicityHours),
+                leadingIcon = Icons.Rounded.Schedule,
+                style = WatchRowStyle.Tonal,
+                onClick = onCyclePeriodicity,
+                modifier = Modifier.transformedHeight(this, transformationSpec),
+                transformation = SurfaceTransformation(transformationSpec),
+            )
+        }
+
+        // Storage -> settings/storage
+        item(key = "settings_storage", contentType = "nav_row") {
+            WatchRow(
+                label = stringResource(R.string.settings_section_storage),
+                secondaryLabel = "${formatBytes(state.usedBytes)} / ${formatBytes(state.settings.quotaBytes)}",
+                leadingIcon = Icons.Rounded.Storage,
+                style = WatchRowStyle.Tonal,
+                onClick = onOpenStorage,
+                modifier = Modifier.transformedHeight(this, transformationSpec),
+                transformation = SurfaceTransformation(transformationSpec),
+            )
+        }
+
+        // Sync log -> settings/log
+        item(key = "settings_sync_log", contentType = "nav_row") {
+            WatchRow(
+                label = stringResource(R.string.settings_section_log),
+                leadingIcon = Icons.Rounded.History,
+                style = WatchRowStyle.Tonal,
+                onClick = onOpenSyncLog,
+                modifier = Modifier.transformedHeight(this, transformationSpec),
+                transformation = SurfaceTransformation(transformationSpec),
+            )
+        }
+
+        // Sign out
+        item(key = "settings_sign_out", contentType = "sign_out_row") {
+            if (state.signingOut) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.settings_sign_out),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                Button(
+                    onClick = { showSignOutConfirm = true },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .transformedHeight(this, transformationSpec),
+                    transformation = SurfaceTransformation(transformationSpec),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.Logout,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(text = stringResource(R.string.settings_sign_out))
+                    }
+                }
             }
         }
     }
+
+    AlertDialog(
+        visible = showSignOutConfirm,
+        onDismissRequest = { showSignOutConfirm = false },
+        confirmButton = {
+            AlertDialogDefaults.ConfirmButton(
+                onClick = {
+                    showSignOutConfirm = false
+                    onSignOut()
+                },
+            )
+        },
+        dismissButton = {
+            AlertDialogDefaults.DismissButton(
+                onClick = { showSignOutConfirm = false },
+            )
+        },
+        icon = {
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.Logout,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error,
+            )
+        },
+        title = {
+            Text(
+                text = stringResource(R.string.settings_sign_out_confirm_title),
+                textAlign = TextAlign.Center,
+            )
+        },
+        text = {
+            Text(
+                text = stringResource(R.string.settings_sign_out_confirm_body),
+                textAlign = TextAlign.Center,
+            )
+        },
+    )
 }

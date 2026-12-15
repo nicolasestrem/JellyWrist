@@ -2,10 +2,12 @@ package com.example.jellywrist.sync
 
 import com.example.jellywrist.data.auth.AuthSession
 import com.example.jellywrist.data.db.CollectionEntity
+import com.example.jellywrist.data.db.CollectionTrackEntity
 import com.example.jellywrist.data.db.CollectionType
 import com.example.jellywrist.data.db.SyncOutcome
 import com.example.jellywrist.data.db.TrackEntity
 import com.example.jellywrist.data.db.TrackState
+import com.example.jellywrist.data.repo.LibraryRepository
 import com.example.jellywrist.data.settings.SettingsRepository
 import com.example.jellywrist.data.settings.SyncSettings
 import com.example.jellywrist.data.storage.DeviceStorage
@@ -289,6 +291,152 @@ class SyncEngineTest {
         assertEquals(TrackState.TO_DOWNLOAD, trackDao.rows["t-old"]?.state)
         assertEquals(0L, trackDao.rows["t-old"]?.downloadedBytes)
         assertEquals(listOf("t-new"), downloader.enqueued.flatten())
+    }
+
+    @Test
+    fun `selected playlists are prioritized over local random mix under constrained budget`() = runTest {
+        // Insert random mix BEFORE playlist and name playlist starting with "Z" so only
+        // localOnly=false ordering puts the selected playlist ahead of the random mix.
+        collectionDao.upsertAll(
+            listOf(
+                CollectionEntity(
+                    id = LibraryRepository.RANDOM_COLLECTION_ID,
+                    type = CollectionType.PLAYLIST,
+                    name = "A-Random mix (2)",
+                    pinned = true,
+                    localOnly = true,
+                ),
+                CollectionEntity(
+                    id = "playlist-z",
+                    type = CollectionType.PLAYLIST,
+                    name = "Z-Selected playlist",
+                    pinned = true,
+                    localOnly = false,
+                ),
+            ),
+        )
+        trackDao.upsertAll(
+            listOf(
+                track("r1", TrackState.TO_DOWNLOAD),
+                track("r2", TrackState.TO_DOWNLOAD),
+            ),
+        )
+        collectionTrackDao.insertAll(
+            listOf(
+                CollectionTrackEntity(LibraryRepository.RANDOM_COLLECTION_ID, "r1", 0),
+                CollectionTrackEntity(LibraryRepository.RANDOM_COLLECTION_ID, "r2", 1),
+            ),
+        )
+        metadata.content["playlist-z"] = listOf(meta("p1", size = 100), meta("p2", size = 100))
+
+        // Quota 250 fits both playlist tracks (200 bytes) and defers random mix tracks (100 bytes each).
+        val outcome = engine(quota = 250, disk = 10L * 1024 * 1024 * 1024).syncPass(session)
+
+        assertEquals(SyncOutcome.PARTIAL, outcome)
+        assertEquals(listOf("p1", "p2"), downloader.enqueued.flatten())
+        assertEquals(TrackState.TO_DOWNLOAD, trackDao.rows["p1"]?.state)
+        assertEquals(TrackState.TO_DOWNLOAD, trackDao.rows["p2"]?.state)
+        assertEquals(TrackState.PENDING_BUDGET, trackDao.rows["r1"]?.state)
+        assertEquals(TrackState.PENDING_BUDGET, trackDao.rows["r2"]?.state)
+    }
+
+    @Test
+    fun `shared tracks survive random mix removal and purge only when last pin is removed`() = runTest {
+        collectionDao.upsertAll(
+            listOf(
+                CollectionEntity(
+                    id = "playlist-1",
+                    type = CollectionType.PLAYLIST,
+                    name = "Selected",
+                    pinned = true,
+                    localOnly = false,
+                ),
+                CollectionEntity(
+                    id = LibraryRepository.RANDOM_COLLECTION_ID,
+                    type = CollectionType.PLAYLIST,
+                    name = "Random mix (2)",
+                    pinned = true,
+                    localOnly = true,
+                ),
+            ),
+        )
+        trackDao.upsertAll(
+            listOf(
+                track("t-shared", TrackState.READY, downloadedBytes = 100),
+                track("t-playlist", TrackState.READY, downloadedBytes = 100),
+                track("t-random", TrackState.READY, downloadedBytes = 100),
+            ),
+        )
+        collectionTrackDao.insertAll(
+            listOf(
+                CollectionTrackEntity("playlist-1", "t-shared", 0),
+                CollectionTrackEntity("playlist-1", "t-playlist", 1),
+                CollectionTrackEntity(LibraryRepository.RANDOM_COLLECTION_ID, "t-shared", 0),
+                CollectionTrackEntity(LibraryRepository.RANDOM_COLLECTION_ID, "t-random", 1),
+            ),
+        )
+        metadata.content["playlist-1"] = listOf(meta("t-shared"), meta("t-playlist"))
+
+        // Remove random mix while playlist-1 remains pinned.
+        collectionTrackDao.deleteForCollection(LibraryRepository.RANDOM_COLLECTION_ID)
+        collectionDao.delete(LibraryRepository.RANDOM_COLLECTION_ID)
+
+        val firstOutcome = engine().syncPass(session)
+
+        assertEquals(SyncOutcome.SUCCESS, firstOutcome)
+        assertEquals(listOf("t-random"), downloader.removed.flatten())
+        assertTrue(downloader.enqueued.flatten().isEmpty())
+        assertEquals(TrackState.TO_DOWNLOAD, trackDao.rows["t-random"]?.state)
+        assertEquals(0L, trackDao.rows["t-random"]?.downloadedBytes)
+        assertEquals(TrackState.READY, trackDao.rows["t-shared"]?.state)
+        assertEquals(TrackState.READY, trackDao.rows["t-playlist"]?.state)
+
+        // Unpin the last remaining playlist; shared and playlist tracks must now be purged.
+        downloader.removed.clear()
+        collectionDao.setPinned("playlist-1", false)
+
+        val secondOutcome = engine().syncPass(session)
+
+        assertEquals(SyncOutcome.SUCCESS, secondOutcome)
+        assertEquals(setOf("t-shared", "t-playlist"), downloader.removed.flatten().toSet())
+        assertEquals(TrackState.TO_DOWNLOAD, trackDao.rows["t-shared"]?.state)
+        assertEquals(0L, trackDao.rows["t-shared"]?.downloadedBytes)
+        assertEquals(TrackState.TO_DOWNLOAD, trackDao.rows["t-playlist"]?.state)
+        assertEquals(0L, trackDao.rows["t-playlist"]?.downloadedBytes)
+    }
+
+    @Test
+    fun `empty pinned collections still purge orphaned tracks and log removed count`() = runTest {
+        collectionDao.upsertAll(
+            listOf(
+                CollectionEntity(
+                    id = "playlist-unpinned",
+                    type = CollectionType.PLAYLIST,
+                    name = "Unpinned",
+                    pinned = false,
+                ),
+            ),
+        )
+        trackDao.upsertAll(
+            listOf(
+                track("t-orphan-ready", TrackState.READY, downloadedBytes = 100),
+                track("t-already-clean", TrackState.TO_DOWNLOAD, downloadedBytes = 0),
+            ),
+        )
+        collectionTrackDao.insertAll(
+            listOf(
+                CollectionTrackEntity("playlist-unpinned", "t-orphan-ready", 0),
+                CollectionTrackEntity("playlist-unpinned", "t-already-clean", 1),
+            ),
+        )
+
+        val outcome = engine().syncPass(session)
+
+        assertEquals(SyncOutcome.SUCCESS, outcome)
+        assertEquals(listOf("t-orphan-ready"), downloader.removed.flatten())
+        assertEquals(TrackState.TO_DOWNLOAD, trackDao.rows["t-orphan-ready"]?.state)
+        assertEquals(0L, trackDao.rows["t-orphan-ready"]?.downloadedBytes)
+        assertEquals(1, syncLogDao.entries.single().removed)
     }
 
     // ── Doubles ──────────────────────────────────────────────────────────

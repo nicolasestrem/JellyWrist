@@ -4,6 +4,7 @@ import com.example.jellywrist.data.db.CollectionDao
 import com.example.jellywrist.data.db.CollectionEntity
 import com.example.jellywrist.data.db.CollectionTrackDao
 import com.example.jellywrist.data.db.CollectionTrackEntity
+import com.example.jellywrist.data.db.CollectionTrackStateCounts
 import com.example.jellywrist.data.db.CollectionType
 import com.example.jellywrist.data.db.SyncLogDao
 import com.example.jellywrist.data.db.SyncLogEntity
@@ -12,6 +13,7 @@ import com.example.jellywrist.data.db.TrackEntity
 import com.example.jellywrist.data.db.TrackState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 
 /**
@@ -25,6 +27,14 @@ import kotlinx.coroutines.flow.map
 class FakeCollectionDao : CollectionDao {
     val rows = linkedMapOf<String, CollectionEntity>()
     private val flow = MutableStateFlow<List<CollectionEntity>>(emptyList())
+
+    /**
+     * Emulates the `ON DELETE CASCADE` foreign key from [CollectionTrackEntity] to
+     * [CollectionEntity] (Entities.kt): in real Room, any `DELETE` on `collections`
+     * (single row or table-wide) removes the collection's links in the same
+     * statement. Set by [FakeCollectionTrackDao], the only link owner.
+     */
+    var cascadeDeleteLinks: (suspend (collectionIds: List<String>) -> Unit)? = null
 
     private fun emit() {
         flow.value = rows.values.toList()
@@ -70,11 +80,14 @@ class FakeCollectionDao : CollectionDao {
 
     override suspend fun delete(id: String) {
         rows.remove(id)
+        cascadeDeleteLinks?.invoke(listOf(id))
         emit()
     }
 
     override suspend fun clear() {
+        val removedIds = rows.keys.toList()
         rows.clear()
+        cascadeDeleteLinks?.invoke(removedIds)
         emit()
     }
 }
@@ -146,6 +159,15 @@ class FakeCollectionTrackDao(
     val links = mutableListOf<CollectionTrackEntity>()
     private val flow = MutableStateFlow<List<CollectionTrackEntity>>(emptyList())
 
+    init {
+        // Mirror the production FK cascade (Entities.kt): deleting a collection (one row
+        // or table-wide) removes its links. The repository's removeRandomMix relies on it.
+        collectionDao.cascadeDeleteLinks = { collectionIds ->
+            links.removeAll { it.collectionId in collectionIds }
+            emit()
+        }
+    }
+
     private fun emit() {
         flow.value = links.toList()
     }
@@ -185,6 +207,30 @@ class FakeCollectionTrackDao(
         val referenced = links.filter { it.collectionId in pinnedIds }.map { it.trackId }.toSet()
         return trackDao.rows.keys.filter { it !in referenced }
     }
+
+    override fun observeStateCounts(): Flow<List<CollectionTrackStateCounts>> =
+        combine(flow, trackDao.observeAll()) { currentLinks, currentTracks ->
+            val tracksById = currentTracks.associateBy { it.id }
+            currentLinks
+                .groupBy { it.collectionId }
+                .mapNotNull { (collectionId, collLinks) ->
+                    val joined = collLinks.mapNotNull { tracksById[it.trackId] }
+                    if (joined.isEmpty()) {
+                        null
+                    } else {
+                        CollectionTrackStateCounts(
+                            collectionId = collectionId,
+                            total = joined.size,
+                            ready = joined.count { it.state == TrackState.READY },
+                            unsupported = joined.count { it.state == TrackState.UNSUPPORTED },
+                            downloading = joined.count { it.state == TrackState.DOWNLOADING },
+                            toDownload = joined.count { it.state == TrackState.TO_DOWNLOAD },
+                            pendingBudget = joined.count { it.state == TrackState.PENDING_BUDGET },
+                            error = joined.count { it.state == TrackState.ERROR },
+                        )
+                    }
+                }
+        }
 
     override suspend fun clear() {
         links.clear()

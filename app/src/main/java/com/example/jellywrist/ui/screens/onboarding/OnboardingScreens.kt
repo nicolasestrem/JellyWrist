@@ -17,12 +17,12 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -150,7 +150,7 @@ private fun ServerEntryScreen(
         AuroraChip(
             label = stringResource(R.string.onboarding_connect),
             onClick = onSubmit,
-            leadingIcon = Icons.Rounded.Send,
+            leadingIcon = Icons.AutoMirrored.Rounded.Send,
             variant = AuroraChipVariant.Filled,
             enabled = state.input.isNotBlank(),
         )
@@ -169,7 +169,7 @@ private fun QuickConnectScreen(
     state: OnboardingUiState.QuickConnect,
     onRetry: () -> Unit,
 ) {
-    CenteredColumn {
+    ScrollableCenteredColumn {
         Icon(
             imageVector = Icons.Rounded.Link,
             contentDescription = null,
@@ -207,7 +207,7 @@ private fun QuickConnectScreen(
  */
 @Composable
 private fun QuickConnectUnavailableScreen(onRetry: () -> Unit) {
-    CenteredColumn {
+    ScrollableCenteredColumn {
         Icon(
             imageVector = Icons.Rounded.ErrorOutline,
             contentDescription = null,
@@ -341,7 +341,7 @@ private fun CenteredColumn(content: @Composable () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(24.dp),
+                .padding(start = 20.dp, end = 20.dp, top = 34.dp, bottom = 36.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -353,7 +353,7 @@ private fun CenteredColumn(content: @Composable () -> Unit) {
 /**
  * Scrollable variant of [CenteredColumn] for content that overflows a small Wear
  * screen. The column keeps its content centered when it fits, then makes it fully
- * scrollable when it overflows.
+ * scrollable when it overflows, with top/bottom clearance for `TimeText` and the chin.
  */
 @Composable
 private fun ScrollableCenteredColumn(content: @Composable () -> Unit) {
@@ -361,7 +361,7 @@ private fun ScrollableCenteredColumn(content: @Composable () -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp),
+            .padding(start = 20.dp, end = 20.dp, top = 34.dp, bottom = 36.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
     ) {

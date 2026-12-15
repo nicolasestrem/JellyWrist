@@ -71,6 +71,9 @@ class NetworkAwareness @Inject constructor(
 
     private val _isCharging = MutableStateFlow(false)
 
+    /** `true` when the watch is currently charging or battery is full. */
+    val isCharging: StateFlow<Boolean> = _isCharging.asStateFlow()
+
     /**
      * `true` while a manual, user-authorised pass owns the queue.
      *

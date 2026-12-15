@@ -154,26 +154,21 @@ Jellyfin endpoints consumed by the app [VERIFIED: PLAN.md §3.3]:
 
 ## User experience requirements
 
-> **Pending redesign (DEC-014, 2026-09-03) — not yet approved.** The owner has asked for the
-> **watch** UI to be redesigned from scratch. The design is specified in
-> `specs/10_WATCH_UI_REDESIGN.md` and recorded as **DEC-014** in
-> `specs/DECISION_LOG.md`, both with status **PROPOSED — awaiting owner approval**.
->
-> Until DEC-014 is approved and implemented, the bullets below remain the approved requirements
-> and describe the shipped watch UI. Once it is approved, DEC-014 supersedes the Library screen,
-> Collection detail, Downloads screen and Player screen bullets, and the screen-design half of the
-> Visual design bullet; the design system, the BT output guard and the Settings bullet are carried
-> over unchanged. The `:mobile` phone companion (see "Phone companion app (DEC-013)") is
-> explicitly **out of scope** for that redesign.
+> **Implemented Watch Launcher Hub UI (DEC-017, 2026-12-15, LOCKED).** The watch UI was
+> redesigned from scratch independently of the unapproved `DEC-014` proposal (which is
+> superseded and was not adopted). The `:mobile` phone companion (see "Phone companion app
+> (DEC-013)") remains out of scope for this watch redesign and stays backward-compatible.
 
-- **Onboarding flow:** Server discovery/manual URL → Quick Connect code (or login) → prompt to pin a first playlist [PLANNED per PLAN.md §6]. *(The "prompt to pin a first playlist" step is still missing in the shipped app; DEC-014 §5.2 specifies it as `onboarding/first-pick`.)*
-- **Library screen:** Tabs for Playlists / Albums / Artists; "synced" badge on pinned collections.
-- **Collection detail:** Track list, total size, sync toggle, play action.
-- **Downloads screen:** Active queue with progress, errors, storage gauge, manual sync button, `PENDING_BUDGET` items.
-- **Player screen:** Album art, title/artist, play/pause/skip, volume (rotary crown), shuffle/repeat. Conforms to Wear media patterns.
-- **Settings:** Account/server, storage quota slider, sync constraints, certificate pinning, sync log, logout.
+- **Onboarding flow:** Server discovery/manual URL → opt-in self-signed certificate prompt → Quick Connect code → navigates to `Hub`. When no collections are pinned yet, `HubScreen` presents a compact **Get Started** card with 1-tap `Browse Playlists` and `Random Mix` actions.
+- **Watch Launcher Hub (`hub`):** Start destination when signed in. Displays the Live Player Hero Card (1-tap to `Player`, inline Play/Pause toggle), Pinned Collections ("On Your Watch") with localized random-mix naming and per-collection status summaries, Quick Actions (`Browse Library`, `Random Mix`), the Sync & Storage summary card (`used / quota` + progress bar + global sync state), and `Settings`.
+- **Browse screen (`browse`):** Segmented catalog browser (`Playlists`, `Albums`, `Artists`) with no flat Songs dump. Uses lazy per-category refresh, a bounded `40`-item page window with incremental `"Show more"` expansion, and a classified `UiError` banner on refresh failure while preserving cached Room rows.
+- **Random Mix screen (`random_mix`):** Dedicated configurator for the local random-songs collection (`local-random-songs`) with `50 / 100 / 150 / 200` presets (hard cap `<= 200`), consent-before-mutation via `KeepOnWatchCoordinator`, `Play Mix` / `Remove Mix` actions, up to `10` preview tracks, and a `"View all tracks"` link.
+- **Collection detail (`collection/{collectionId}`):** Hero cover art, localized title when `localOnly`, total size & track count, `"Keep on watch"` / `"Remove from watch"` primary action via `KeepOnWatchCoordinator` + `ConsentDialog`, `"Play"` button when ready tracks exist, collection-level unsupported-codec notice, bounded `30`-track page window with incremental `"Show more"` expansion, and classified `UiError` banner.
+- **Sync screen (`sync`):** Storage summary bar (`Used / Quota` + `Free on watch`), dedicated sync status row with stable `"Sync now"` primary CTA (consent via `KeepOnWatchCoordinator`), and bounded queue sections (`<= 15` active downloading/queued rows + overflow count, `<= 5` waiting-for-space and error samples linking to `settings/storage` and `settings/log`, with no flat Ready list or per-track delete button).
+- **Player screen (`player`) & discoverability:** Album art background with radial scrim, title/artist, `AuroraSeekBar` + time readout, Play/Pause/Skip, shuffle/repeat, rotary crown volume, `ScreenScaffold` `contentPadding` clearance, and empty-state quick links to `Browse` / `Random Mix`. Reachable within 1–2 taps from `Hub`, via the compact `NowPlayingPill` rendered at the top of every drilldown screen whenever a queue is active, from the media notification (`MediaSession.setSessionActivity`), and from `JellyTile`.
+- **Settings (`settings`, `settings/storage`, `settings/log`):** Non-interactive Account card, full-width Wear M3 `SwitchButton` toggles (charging-only, Wi-Fi-only), periodicity stepper (`6 / 12 / 24 / 48 / 168h`), dedicated `settings/storage` quota ring (`Used` vs `Quota` + `+/- 1 GB` stepper + over-quota warning), dedicated `settings/log` (last 10 sync runs), and sign-out `AlertDialog` confirmation.
 - **BT output guard:** Play attempt without connected Bluetooth audio → trigger system Output Switcher; never play through watch speaker (DEC-006, REQ-009, PLAN.md §5).
-- **Visual design (DEC-011, 2026-08-10):** The "No visual redesign" constraint formerly stated here is **superseded** by owner direction. The UI now ships the **Aurora** design system — OLED-black base, violet→magenta gradient accent, real Material vector icons, a unified `ui/components/` library, localized byte units, and a finished player (seek bar + time readout). Stateless screen contracts, Wear Compose **Material3** imports, and `SwipeDismissableNavHost` navigation are preserved. *(DEC-014, PROPOSED, supersedes the screen design only: the palette, typography, gradient, vector icons, byte units, finished player, Wear Material3 imports and `SwipeDismissableNavHost` navigation are all carried over. The `AuroraChip`-centred component library and the screen inventory are not.)*
+- **Visual design & error classification (DEC-011, DEC-017):** Preserves the **Aurora** design system (OLED-black base, violet→magenta gradient restraint on a single primary CTA and brand/progress accents, Material vector icons, localized byte units), Wear Compose **Material3** + `SwipeDismissableNavHost`, `TransformingLazyColumn` + `ScreenScaffold` `contentPadding` clearance with rotary crown scrolling (`WatchScreenColumn`), and `ErrorMapper` / `UiError` classified error banners (raw `Throwable.message` stays in Sync Log).
 
 ## Background and asynchronous work
 
@@ -190,10 +185,10 @@ Jellyfin endpoints consumed by the app [VERIFIED: PLAN.md §3.3]:
 [PLANNED per REQ-008, PLAN.md §4.4]
 
 - **Location:** App-private internal storage (`filesDir`). No `READ_EXTERNAL_STORAGE` / `WRITE_EXTERNAL_STORAGE` permissions. Files cleaned up automatically on app uninstall.
-- **Budget:** User-configurable quota (default ~6 GB on a 32 GB OnePlus Watch 4). Gauge shows used / quota / free disk.
-- **Capacity check:** `BudgetPlanner.plan()` runs before enqueue. If download batch exceeds budget: partial queue + visible alert. Never silent failure.
+- **Budget:** User-configurable quota (default ~6 GB on a 32 GB Wear OS watch). Dedicated storage gauge shows used / quota / free disk.
+- **Capacity check:** `BudgetPlanner.plan()` runs before enqueue. `SyncEngine` prioritizes user-selected pinned collections (`!localOnly`) ahead of the capped (`<= 200` tracks) local random mix so playlists claim remaining capacity first. If download batch exceeds budget: partial queue + visible alert. Never silent failure.
 - **Artist batching:** "Download all" for an artist resolves albums greedily up to budget cap. Remaining albums get status `PENDING_BUDGET` and auto-release when space frees (PLAN.md §4.4).
-- **Orphan purge:** Track removed from all pinned collections → file deleted (refcounted via `CollectionTrack` n-n table, REQ-006).
+- **Orphan purge:** Track removed from all pinned collections (including when the last pinned collection is unpinned) → file deleted (refcounted via `CollectionTrack` n-n table, REQ-006).
 - **Storage full:** Sync stops, user sees warning, must free space or adjust quota before sync resumes.
 
 ## Configuration and secrets
@@ -213,8 +208,7 @@ Jellyfin endpoints consumed by the app [VERIFIED: PLAN.md §3.3]:
 **Current state: none beyond logs** `[MISSING]`.
 
 - No crash reporting, analytics, or tracing SDK is integrated.
-- Android Logcat output is the only current observability surface.
-- Sync log (consultable in-app, last sync pass summary) is planned per PLAN.md §4.2 step 7 but not yet implemented.
+- Android Logcat output (`JellySync`, `JellyAuth`) and the in-app Sync Log (`SettingsLogScreen`, showing the last 10 runs persisted in `SyncLogEntity`) are the current observability surfaces.
 - No remote telemetry is planned for v1.
 - CI `android.yml` provides build/test signal; no performance or battery monitoring infrastructure exists.
 
