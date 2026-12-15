@@ -108,6 +108,73 @@
 - Owner: nicolasestrem
 - Status: OPEN — instrumented, awaiting a captured occurrence.
 
+### GAP-018 — Failed random-mix refresh still launches the previous mix's sync
+- Type: correctness defect
+- Description: When a random-mix refresh fails, the coordinator still launches a sync for the
+  prior mix, so a stale mix can be synced even though the refresh the user asked for never
+  happened.
+- Evidence/sources: Review pass 2026-12-15 @ head `c2ab7eb` [REVIEW — static finding, not yet
+  covered by a failing test].
+- Why it matters: The watch downloads and stores tracks the user no longer asked for, and the
+  queued sync is indistinguishable from a wanted one.
+- Work blocked: Nothing.
+- Resolution needed: Prevent scheduling a sync when the refresh fails.
+- Owner: nicolasestrem
+- Status: OPEN
+
+### GAP-019 — `NowPlayingPill` icon has a misleading accessibility description
+- Type: accessibility defect
+- Description: The pill's icon is described as Play or Pause, but the control opens the player
+  instead of toggling playback, so screen-reader users get a misleading action cue.
+- Evidence/sources: Review pass 2026-12-15 @ head `c2ab7eb` [REVIEW].
+- Why it matters: Small fix, but user-facing accessibility on a pervasive control.
+- Work blocked: Nothing.
+- Resolution needed: Label the navigation action accurately; treat the icon as decorative if appropriate.
+- Owner: nicolasestrem
+- Status: OPEN
+
+### GAP-020 — Pin runs before the consent check (pre-existing; conflicts DEC-017)
+- Type: conformance defect (pre-existing)
+- Description: The pin flow performs the pin before the consent check runs, conflicting with
+  DEC-017's ordering rule that consent checks precede Room mutations
+  (`KeepOnWatchCoordinator.request(onAuthorized)`). The behaviour predates the 2026-12-15 review
+  that surfaced it.
+- Evidence/sources: Review pass 2026-12-15 @ head `c2ab7eb`; DEC-017 decision point 5 [REVIEW].
+- Why it matters: State is mutated for content the user may never consent to keep.
+- Work blocked: Nothing.
+- Resolution needed: Reorder the pin flow so the consent check gates the mutation.
+- Owner: nicolasestrem
+- Status: OPEN
+
+### GAP-021 — `PlayerScreen` uses `verticalScroll`, conflicting with DEC-017 scrollable discipline
+- Type: UI conformance defect
+- Description: The player screen scrolls via Compose `verticalScroll` instead of the DEC-017
+  `WatchScreenColumn` (`ScreenScaffold` + `TransformingLazyColumn`) discipline, and the scroll
+  container consumes rotary crown input on the empty state, where DEC-017 instead expects crown
+  volume and the empty-state quick links to work.
+- Evidence/sources: Review pass 2026-12-15 @ head `c2ab7eb`; DEC-017 decision point 3 [REVIEW].
+- Why it matters: Crown behaviour on the player deviates from the locked design.
+- Work blocked: Nothing.
+- Resolution needed: Migrate the player to the DEC-017 scrollable discipline (or record a
+  deliberate exception in a decision), then confirm crown behaviour on the empty state.
+- Owner: nicolasestrem
+- Status: OPEN
+
+### GAP-022 — DEC-017 on-device acceptance is only partially verified
+- Type: verification gap
+- Description: Evidence from a physical Wear OS device (API 36): all 17 instrumented tests
+  passed and cold start succeeded [VERIFIED 2026-12-15 @ head `c2ab7eb`]. Still unverified on
+  device: the signed-in deep links (`sessionActivity`, download notification, tile), the
+  signed-in end-to-end playback/download path (see GAP-015), and a visual/crown inspection of
+  the redesigned screens (crown volume, `NowPlayingPill`, empty state).
+- Evidence/sources: Instrumented-test run (17/17) and cold start on a physical device, API 36
+  [VERIFIED]; the remaining items were not exercised.
+- Work blocked: Nothing; the acceptance run itself.
+- Resolution needed: One signed-in device pass covering deep links, playback/download, and a
+  visual/crown checklist.
+- Owner: nicolasestrem
+- Status: OPEN — needs a signed-in device pass.
+
 ## Deferred items
 
 ### REQ-010 — Playback reporting (M5+)
