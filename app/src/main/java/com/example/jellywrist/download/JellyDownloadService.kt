@@ -11,6 +11,7 @@ import androidx.media3.exoplayer.scheduler.Scheduler
 import androidx.media3.exoplayer.workmanager.WorkManagerScheduler
 import com.example.jellywrist.R
 import com.example.jellywrist.ui.MainActivity
+import com.example.jellywrist.ui.nav.JellyRoutes
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -53,9 +54,10 @@ class JellyDownloadService : DownloadService(
     ): Notification {
         val openApp = PendingIntent.getActivity(
             this,
-            /* requestCode = */ 0,
-            Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE,
+            NOTIFICATION_REQUEST_CODE,
+            Intent(this, MainActivity::class.java)
+                .putExtra(MainActivity.EXTRA_DESTINATION, JellyRoutes.SYNC),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val message = if (notMetRequirements != 0) {
             // Unmet conditions (metered network, etc.): paused, not failed (DEC-005).
@@ -75,6 +77,7 @@ class JellyDownloadService : DownloadService(
 
     companion object {
         private const val NOTIFICATION_ID = 1
+        private const val NOTIFICATION_REQUEST_CODE = 102
         private const val CHANNEL_ID = "jellywrist_downloads"
         private const val WORK_NAME = "jellywrist_download_restart"
     }

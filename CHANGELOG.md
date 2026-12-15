@@ -6,6 +6,62 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- **Watch Launcher Hub UI (`DEC-017`)**: new `HubScreen`, `BrowseScreen`, `RandomMixScreen`,
+  `SyncScreen`, `SettingsStorageScreen`, and `SettingsLogScreen`, plus shared Wear Compose
+  Material3 primitives (`WatchScreenColumn`, `WatchRow`, `WatchCard`, `NowPlayingPill`,
+  `ConsentDialog`, `StorageSummaryBar`).
+- **Classified UI error mapping (`ErrorMapper` / `UiError`)**: maps `InvalidStatusException`,
+  `CertificateException`, and `IOException` (offline vs. unreachable) to localized user-facing
+  messages and recovery actions (`Retry`, `SignInAgain`), while keeping raw exception details
+  confined to `SyncLogEntity` / `SettingsLogScreen` and rethrowing `CancellationException`.
+- **Precomputed status counts & reactive sync inputs**: `CollectionTrackDao.observeStateCounts()`,
+  `SyncControl.observeSyncBlocker()`, `NetworkAwareness.isCharging`, `SettingsRepository.setRandomMixCount()`,
+  `LibraryRepository.removeRandomMix()`, and `KeepOnWatchCoordinator.request(onAuthorized)` for
+  consent-before-mutation.
+
+### Changed
+- **From-scratch Wear OS UI redesign (`DEC-017`, independent of the unapproved `DEC-014` proposal)**:
+  replaced the single-list tab-strip Library and flat Downloads dump with a Watch Launcher Hub
+  (`hub`) and focused push destinations (`player`, `browse`, `random_mix`, `collection/{collectionId}`,
+  `sync`, `settings`, `settings/storage`, `settings/log`), using `TransformingLazyColumn` with
+  `ScreenScaffold` `contentPadding` clearance and rotary crown scrolling.
+- **1–2 tap player discoverability & deep links**: `HubScreen` opens the player in 1 tap from the
+  Live Player Hero Card (with inline Play/Pause); all drilldown screens display `NowPlayingPill`
+  when a queue is active; `MainActivity` (`launchMode="singleTask"`) routes `EXTRA_DESTINATION`
+  with a signed-out guard in `JellyNav`; `JellyPlaybackService` sets `sessionActivity` (`player`),
+  `JellyDownloadService` sets its notification intent (`sync`), and `JellyTile` launches to `player`.
+- **UI responsiveness & Coil caching**: bounded display windows (`40` collections in Browse, `30`
+  tracks in Collection Detail, `15` active + `5` waiting/error rows in Sync, `10` random-mix
+  previews, `10` sync log entries), `@Immutable` UI models, lazy per-category refresh in
+  `BrowseViewModel`, `16 MiB` bounded `MemoryCache` + in-memory `AuthRepository.currentSession()`
+  header in `CoilModule`, and density-sized `remember`ed `ImageRequest`s (`crossfade = false` on
+  scrolling rows) in `JellyImage`.
+- **Capped random mix (`<= 200`) & playlist priority**: `LibraryRepository` enforces
+  `RANDOM_PRESETS = [50, 100, 150, 200]` (`RANDOM_MAX_COUNT = 200`, replacing `500`), and
+  `SyncEngine` sorts pinned collections with `!localOnly` first so user-selected playlists take
+  budget priority ahead of the local random mix.
+- **Toolchain alignment**: aligned `gradle/libs.versions.toml` to `kotlin = 2.4.21`, `ksp = 2.3.14`,
+  `hilt = 2.60.1`, and `coil = 3.6.3` while preserving `compileSdk = 37`.
+- **EN/FR localization parity**: updated English and French string resources (`values/strings.xml`,
+  `values-fr/strings.xml`) for all redesigned screens, status labels, and classified errors.
+
+### Fixed
+- **Download-tick disk I/O & jank**: `SyncViewModel` no longer calls `StatFs` (`availableBytes()`)
+  or remaps unbounded track lists on Media3 progress ticks; disk metrics refresh only on init,
+  stored-byte changes, or terminal sync state transitions.
+- **Orphan purge on unpinning last collection**: `SyncEngine.syncPass()` now runs
+  `purgeDatabaseOrphans()` even when `pinnedCollections.isEmpty()`, ensuring tracks are purged once
+  the last pinned collection or random mix is removed.
+- **Empty random-mix guard & UI polish**: `LibraryRepository.syncRandomSongs()` returns `0` without
+  creating an empty pinned collection if the server returns no tracks; `SettingsLogScreen` `remember`s
+  `SimpleDateFormat`; `ScreenScaffold` `contentPadding` prevents `TimeText` and bezel overlaps.
+
+### Removed
+- **Obsolete screens and controls**: removed `LibraryScreen`, `LibraryViewModel`, `DownloadsScreen`,
+  `DownloadsViewModel`, `SectionHeader`, `Progress` (`GradientProgressRing`), the flat Songs
+  tab/list dump, the `500`-track random-song preset, and unused legacy string resources.
+
 ## [0.0.1] - 2026-11-20
 
 First public source release. The version line restarts at `0.0.1` (`versionCode` 1) in `:app`

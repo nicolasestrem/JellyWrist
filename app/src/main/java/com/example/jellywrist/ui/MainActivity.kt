@@ -1,6 +1,7 @@
 package com.example.jellywrist.ui
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -15,27 +16,28 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.material3.AppScaffold
 import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.TimeText
 import com.example.jellywrist.data.auth.AuthBootstrapResult
 import com.example.jellywrist.data.repo.AuthRepository
-import com.example.jellywrist.di.BuildInfo
 import com.example.jellywrist.download.DownloadResumer
 import com.example.jellywrist.ui.nav.JellyNav
 import com.example.jellywrist.ui.theme.JellyWristTheme
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.MutableStateFlow
 import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
-    @Inject lateinit var buildInfo: BuildInfo
-
     @Inject lateinit var authRepository: AuthRepository
 
     @Inject lateinit var downloadResumer: DownloadResumer
+
+    private val pendingDestination = MutableStateFlow<String?>(null)
 
     /**
      * POST_NOTIFICATIONS request (Android 13+). Denial is tolerated: downloads
@@ -57,14 +59,26 @@ class MainActivity : ComponentActivity() {
         downloadResumer.resumeIfPending()
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIntent(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) {
+            handleIntent(intent)
+        }
         // Install the Compose root synchronously. Encrypted storage is loaded from
         // within composition so a slow or recovered session can never leave a blank activity.
         setContent {
             val bootstrap by produceState<AuthBootstrapResult?>(initialValue = null) {
                 value = authRepository.awaitBootstrap()
             }
+            val destination by pendingDestination.collectAsStateWithLifecycle()
+            val consumeDestination: () -> Unit = { pendingDestination.value = null }
+
             when (val current = bootstrap) {
                 null -> AuthLoadingScreen()
                 is AuthBootstrapResult.Authenticated -> {
@@ -79,16 +93,32 @@ class MainActivity : ComponentActivity() {
                             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                         }
                     }
-                    JellyNav(appName = buildInfo.appName, hasSession = true)
+                    JellyNav(
+                        hasSession = true,
+                        pendingDestination = destination,
+                        onConsumeDestination = consumeDestination,
+                    )
                 }
 
                 is AuthBootstrapResult.SignedOut -> JellyNav(
-                    appName = buildInfo.appName,
                     hasSession = false,
                     recoveredCorruptStore = current.recoveredCorruptStore,
+                    pendingDestination = destination,
+                    onConsumeDestination = consumeDestination,
                 )
             }
         }
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        val destination = intent?.getStringExtra(EXTRA_DESTINATION)
+        if (!destination.isNullOrBlank()) {
+            pendingDestination.value = destination
+        }
+    }
+
+    companion object {
+        const val EXTRA_DESTINATION = "com.example.jellywrist.extra.DESTINATION"
     }
 }
 

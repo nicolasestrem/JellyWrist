@@ -29,6 +29,7 @@ data class SyncSettings(
     val periodicityHours: Int,
     /** SHA-256 fingerprint of an explicitly accepted self-signed certificate (opt-in, DEC-006). */
     val pinnedCertificateSha256: String?,
+    val randomMixCount: Int = DEFAULT_RANDOM_MIX_COUNT,
 ) {
     companion object {
         /**
@@ -40,12 +41,17 @@ data class SyncSettings(
         /** Daily by default: the watch charges at night, the music updates on its own. */
         const val DEFAULT_PERIODICITY_HOURS = 24
 
+        const val DEFAULT_RANDOM_MIX_COUNT = 100
+        const val MIN_RANDOM_MIX_COUNT = 1
+        const val MAX_RANDOM_MIX_COUNT = 200
+
         val DEFAULT = SyncSettings(
             quotaBytes = DEFAULT_QUOTA_BYTES,
             requiresCharging = true,
             unmeteredOnly = true,
             periodicityHours = DEFAULT_PERIODICITY_HOURS,
             pinnedCertificateSha256 = null,
+            randomMixCount = DEFAULT_RANDOM_MIX_COUNT,
         )
     }
 }
@@ -72,6 +78,8 @@ interface SettingsRepository {
 
     suspend fun setPinnedCertificate(sha256: String?)
 
+    suspend fun setRandomMixCount(count: Int) = Unit
+
     /** Restores the factory state — used by sign-out (PLAN.md §8 task 13). */
     suspend fun clear()
 }
@@ -88,6 +96,8 @@ class DataStoreSettingsRepository @Inject constructor(
             unmeteredOnly = prefs[KEY_UNMETERED_ONLY] ?: true,
             periodicityHours = prefs[KEY_PERIODICITY_HOURS] ?: SyncSettings.DEFAULT_PERIODICITY_HOURS,
             pinnedCertificateSha256 = prefs[KEY_PINNED_CERT],
+            randomMixCount = (prefs[KEY_RANDOM_MIX_COUNT] ?: SyncSettings.DEFAULT_RANDOM_MIX_COUNT)
+                .coerceIn(SyncSettings.MIN_RANDOM_MIX_COUNT, SyncSettings.MAX_RANDOM_MIX_COUNT),
         )
     }
 
@@ -103,6 +113,13 @@ class DataStoreSettingsRepository @Inject constructor(
         if (sha256 == null) prefs.remove(KEY_PINNED_CERT) else prefs[KEY_PINNED_CERT] = sha256
     }
 
+    override suspend fun setRandomMixCount(count: Int) = edit {
+        it[KEY_RANDOM_MIX_COUNT] = count.coerceIn(
+            SyncSettings.MIN_RANDOM_MIX_COUNT,
+            SyncSettings.MAX_RANDOM_MIX_COUNT,
+        )
+    }
+
     override suspend fun clear() = edit { it.clear() }
 
     private suspend fun edit(block: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
@@ -115,5 +132,6 @@ class DataStoreSettingsRepository @Inject constructor(
         val KEY_UNMETERED_ONLY = booleanPreferencesKey("unmetered_only")
         val KEY_PERIODICITY_HOURS = intPreferencesKey("periodicity_hours")
         val KEY_PINNED_CERT = stringPreferencesKey("pinned_certificate_sha256")
+        val KEY_RANDOM_MIX_COUNT = intPreferencesKey("random_mix_count")
     }
 }

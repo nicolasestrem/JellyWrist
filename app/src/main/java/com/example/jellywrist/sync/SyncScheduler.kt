@@ -27,6 +27,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import java.util.concurrent.TimeUnit
@@ -210,6 +211,8 @@ class SyncScheduler @Inject constructor(
     override fun currentSyncState(): SyncState = _state.value
 
     override fun currentSyncBlocker(): String? = _blocker.value
+
+    override fun observeSyncBlocker(): Flow<String?> = _blocker.asStateFlow()
 
     /**
      * Executes a sync pass — delegated to the [SyncEngine].

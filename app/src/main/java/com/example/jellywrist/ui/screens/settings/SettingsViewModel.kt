@@ -1,12 +1,15 @@
 package com.example.jellywrist.ui.screens.settings
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.jellywrist.companion.CompanionSetupCoordinator
 import com.example.jellywrist.data.db.ServerDao
+import com.example.jellywrist.data.db.ServerEntity
 import com.example.jellywrist.data.db.SyncLogDao
 import com.example.jellywrist.data.db.SyncLogEntity
 import com.example.jellywrist.data.db.SyncOutcome
+import com.example.jellywrist.data.db.TrackDao
 import com.example.jellywrist.data.repo.AuthRepository
 import com.example.jellywrist.data.reset.LocalDataReset
 import com.example.jellywrist.data.settings.SettingsRepository
@@ -15,49 +18,36 @@ import com.example.jellywrist.data.storage.DeviceStorage
 import com.example.jellywrist.download.TrackDownloader
 import com.example.jellywrist.sync.SyncScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
-/**
- * State of the settings screen.
- *
- * Aggregates data from [SettingsRepository], [DeviceStorage], [TrackDownloader],
- * [SyncLogDao] and [AuthRepository] into a single immutable object consumed by the screen
- * (PLAN.md §8 task 13).
- */
+@Immutable
 data class SettingsUiState(
     val settings: SyncSettings = SyncSettings.DEFAULT,
-    /** Bytes already used by cached tracks (READY + UNSUPPORTED). */
     val usedBytes: Long = 0L,
-    /** Bytes available on the storage volume. */
     val availableDiskBytes: Long = 0L,
-    /** Total size of the storage volume. */
     val totalDiskBytes: Long = 0L,
-    /** Name of the connected Jellyfin server. */
     val serverName: String? = null,
-    /** Name of the logged-in user. */
     val userName: String? = null,
-    /** Log of recent syncs, most recent first. */
     val syncLog: List<SyncLogEntry> = emptyList(),
-    /** Sign-out is in progress. */
     val signingOut: Boolean = false,
 )
 
-/**
- * Sync log entry for display (PLAN.md §4.2 point 7).
- *
- * [outcomeLabel] is a short icon; the full localized text is in res
- * (e.g. `sync_outcome_paused` -> "paused — will resume", DEC-005).
- */
+@Immutable
 data class SyncLogEntry(
     val id: Long,
     val startedAtEpochMs: Long,
@@ -68,110 +58,137 @@ data class SyncLogEntry(
     val deferredForBudget: Int,
     val outcome: SyncOutcome,
     val message: String?,
-) {
-    /** Short unicode icon for compact Wear OS UI. */
-    val outcomeLabel: String get() = when (outcome) {
-        SyncOutcome.SUCCESS -> "✓"
-        SyncOutcome.PARTIAL -> "◐"
-        SyncOutcome.PAUSED -> "⏸"
-        SyncOutcome.FAILED -> "✗"
-    }
-}
+)
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class SettingsViewModel @Inject constructor(
+class SettingsViewModel internal constructor(
     private val settingsRepository: SettingsRepository,
     private val deviceStorage: DeviceStorage,
     private val trackDownloader: TrackDownloader,
-    private val syncLogDao: SyncLogDao,
-    private val serverDao: ServerDao,
-    private val authRepository: AuthRepository,
-    private val syncScheduler: SyncScheduler,
-    private val localDataReset: LocalDataReset,
-    private val companionSetupCoordinator: CompanionSetupCoordinator,
+    storedBytesFlow: Flow<Long>,
+    syncLogFlow: Flow<List<SyncLogEntity>>,
+    serverFlow: Flow<ServerEntity?>,
+    private val userNameProvider: () -> String?,
+    private val schedulePeriodicAction: suspend () -> Unit,
+    private val factoryResetAction: suspend () -> Unit,
 ) : ViewModel() {
+
+    @Inject
+    constructor(
+        settingsRepository: SettingsRepository,
+        deviceStorage: DeviceStorage,
+        trackDownloader: TrackDownloader,
+        trackDao: TrackDao,
+        syncLogDao: SyncLogDao,
+        serverDao: ServerDao,
+        authRepository: AuthRepository,
+        syncScheduler: SyncScheduler,
+        localDataReset: LocalDataReset,
+        companionSetupCoordinator: CompanionSetupCoordinator,
+    ) : this(
+        settingsRepository = settingsRepository,
+        deviceStorage = deviceStorage,
+        trackDownloader = trackDownloader,
+        storedBytesFlow = trackDao.observeStoredBytes(),
+        syncLogFlow = syncLogDao.observeRecent(limit = MAX_LOG_ENTRIES),
+        serverFlow = serverDao.observeCurrent(),
+        userNameProvider = { authRepository.currentSession()?.userName },
+        schedulePeriodicAction = { syncScheduler.schedulePeriodic() },
+        factoryResetAction = {
+            companionSetupCoordinator.reset { localDataReset.factoryReset() }
+        },
+    )
 
     private val _signingOut = MutableStateFlow(false)
 
+    private val storageMetricsFlow: Flow<StorageMetrics> = storedBytesFlow
+        .distinctUntilChanged()
+        .onStart { emit(0L) }
+        .mapLatest { stored ->
+            val downloaderUsed = runCatching { trackDownloader.usedBytes() }.getOrDefault(stored)
+            StorageMetrics(
+                usedBytes = maxOf(downloaderUsed, stored),
+                availableDiskBytes = deviceStorage.availableBytes(),
+                totalDiskBytes = deviceStorage.totalBytes(),
+            )
+        }
+        .flowOn(Dispatchers.IO)
+
     val uiState: StateFlow<SettingsUiState> = combine(
         settingsRepository.settings,
-        syncLogDao.observeRecent(limit = 10),
-        serverDao.observeCurrent(),
-    ) { settings, logEntities, server ->
+        storageMetricsFlow,
+        syncLogFlow,
+        serverFlow,
+        _signingOut,
+    ) { settings, metrics, logEntities, server, signingOut ->
         SettingsUiState(
             settings = settings,
-            usedBytes = trackDownloader.usedBytes(),
-            availableDiskBytes = deviceStorage.availableBytes(),
-            totalDiskBytes = deviceStorage.totalBytes(),
+            usedBytes = metrics.usedBytes,
+            availableDiskBytes = metrics.availableDiskBytes,
+            totalDiskBytes = metrics.totalDiskBytes,
             serverName = server?.name,
-            userName = authRepository.currentSession()?.userName,
-            syncLog = logEntities.map { it.toUi() },
-            signingOut = _signingOut.value,
+            userName = userNameProvider(),
+            syncLog = logEntities.take(MAX_LOG_ENTRIES).map { it.toUi() },
+            signingOut = signingOut,
         )
-        // Off Main.immediate: the transform mixes cache-size I/O, StatFs and list mapping.
     }.flowOn(Dispatchers.Default).stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5_000),
         SettingsUiState(),
     )
 
-    /**
-     * Adjusts the storage quota (PLAN.md §4.4).
-     *
-     * The quota is bounded between 512 MB and the available disk space + used space.
-     */
     fun setQuotaBytes(bytes: Long) = viewModelScope.launch {
-        val minQuota = 512L * 1024 * 1024 // 512 MB minimum
-        val maxQuota = deviceStorage.availableBytes() + uiState.value.usedBytes
-        val clamped = bytes.coerceIn(minQuota, maxQuota.coerceAtLeast(minQuota))
+        val minQuota = MIN_QUOTA_BYTES
+        val maxQuota = (deviceStorage.availableBytes() + uiState.value.usedBytes).coerceAtLeast(minQuota)
+        val clamped = bytes.coerceIn(minQuota, maxQuota)
         settingsRepository.setQuotaBytes(clamped)
     }
 
     fun setRequiresCharging(required: Boolean) = viewModelScope.launch {
         settingsRepository.setRequiresCharging(required)
-        // Periodic work constraints must follow settings (REQ-007).
-        syncScheduler.schedulePeriodic()
+        schedulePeriodicAction()
     }
 
     fun setUnmeteredOnly(unmetered: Boolean) = viewModelScope.launch {
         settingsRepository.setUnmeteredOnly(unmetered)
-        syncScheduler.schedulePeriodic()
+        schedulePeriodicAction()
     }
 
-    fun setPeriodicityHours(hours: Int) = viewModelScope.launch {
-        settingsRepository.setPeriodicityHours(hours.coerceIn(6, 168))
-        syncScheduler.schedulePeriodic()
+    fun cyclePeriodicity() = viewModelScope.launch {
+        val current = uiState.value.settings.periodicityHours
+        val currentIndex = PERIODICITY_STEPS.indexOfFirst { it >= current }
+            .let { if (it < 0) PERIODICITY_STEPS.lastIndex else it }
+        val next = PERIODICITY_STEPS[(currentIndex + 1) % PERIODICITY_STEPS.size]
+        settingsRepository.setPeriodicityHours(next)
+        schedulePeriodicAction()
     }
 
-    /**
-     * Full sign-out = "factory reset" state (PLAN.md §8 task 13):
-     * token, settings, Room catalog, Media3 cache bytes, persisted playback queue
-     * and scheduled work — nothing must survive, including the **in-memory** state of
-     * phone-driven provisioning: a residual `Done` would re-authenticate the
-     * next onboarding screen without a token.
-     */
     fun signOut(onComplete: () -> Unit) {
         viewModelScope.launch {
             _signingOut.value = true
             try {
-                // Non-cancellable: the screen reports "signed out" in its `finally`, and a
-                // ViewModel destroyed mid-wait would leave that message showing
-                // even though the token had survived.
-                //
-                // The factory reset runs INSIDE the reset, so under the provisioning
-                // lock. Cancelling was not enough: `reset()` returned control before the
-                // purge, and a SETUP message arriving in that interval would start a
-                // Quick Connect that could authenticate after the token was erased —
-                // erased last — and resurrect the just-deleted account. The
-                // coordinator no longer accepts any request before everything is cleared.
                 withContext(NonCancellable) {
-                    companionSetupCoordinator.reset { localDataReset.factoryReset() }
+                    factoryResetAction()
                 }
             } finally {
                 _signingOut.value = false
                 onComplete()
             }
         }
+    }
+
+    private data class StorageMetrics(
+        val usedBytes: Long,
+        val availableDiskBytes: Long,
+        val totalDiskBytes: Long,
+    )
+
+    companion object {
+        const val MAX_LOG_ENTRIES = 10
+        const val MIN_QUOTA_BYTES = 512L * 1024L * 1024L
+        const val QUOTA_STEP_BYTES = 1_073_741_824L
+        val PERIODICITY_STEPS: List<Int> = listOf(6, 12, 24, 48, 168)
     }
 }
 

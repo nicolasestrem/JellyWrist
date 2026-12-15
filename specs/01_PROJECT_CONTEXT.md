@@ -14,7 +14,7 @@ The project's first public release is `0.0.1` (versionCode 1 in both `:app` and 
 The public repository starts at the `0.0.1` release state: a single reviewed root commit, versionCode 1, and both application modules on versionName `0.0.1`. No earlier commits, pull requests, branches, or CI runs exist in that repository [VERIFIED: `app/build.gradle.kts`, `mobile/build.gradle.kts`, `specs/09_PUBLIC_RELEASE_AUDIT.md`].
 
 1. **Three Gradle modules** — `:app` (watch, Wear OS), `:core` (shared Jellyfin/auth/TLS layer and wire protocol), `:mobile` (optional phone companion) [VERIFIED: `settings.gradle.kts` and the three module build files].
-2. **Application shell and UI** — Hilt DI graph, Wear Compose `SwipeDismissableNavHost`, onboarding, library/collection/downloads/player/settings screens, the Aurora theme, and a "Resume playback" Tile under package `com.example.jellywrist`; the phone app adds Compose Material3 onboarding, browse, and home screens under `com.example.jellywrist.mobile` [VERIFIED: local source tree].
+2. **Application shell and UI** — Hilt DI graph, Wear Compose `SwipeDismissableNavHost`, Watch Launcher Hub (`hub`) + push destinations (`onboarding`, `browse`, `random_mix`, `collection/{collectionId}`, `sync`, `player`, `settings`, `settings/storage`, `settings/log`), the Aurora theme, `NowPlayingPill` player access across drilldowns, classified `ErrorMapper` errors, and a "Resume playback" Tile under package `com.example.jellywrist`; the phone app adds Compose Material3 onboarding, browse, and home screens under `com.example.jellywrist.mobile` [VERIFIED: local source tree, DEC-017].
 3. **Authentication, Room database, sync, download, and playback are implemented** (detailed below); the earlier "none of these exist" statements in this file are obsolete [VERIFIED: local source tree, `CHANGELOG.md`].
 
 ## Verified stack and dependencies
@@ -22,21 +22,21 @@ The public repository starts at the `0.0.1` release state: a single reviewed roo
 
 | Component | Version / Detail |
 |---|---|
-| AGP | 9.4.1 |
-| Kotlin | 2.4.10 |
-| KSP | 2.3.11 (active; kapt not used) |
+| AGP | 9.5.3 |
+| Kotlin | 2.4.21 |
+| KSP | 2.3.14 (active; kapt not used) |
 | Hilt | 2.60.1 (DI) |
 | Compose BOM | 2026.06.01 |
 | Wear Compose | material3/foundation/navigation 1.6.2 |
-| Room | 2.8.4 (schema v2, exported JSON) |
+| Room | 2.8.5 (schema v2, exported JSON) |
 | Media3 | 1.7.1 (pinned to the version Horologist 0.7.15 is compiled against) |
 | Horologist | 0.7.15 |
-| WorkManager | 2.11.2 |
-| DataStore | 1.2.1 |
-| Jellyfin SDK | 1.8.12 (OkHttp 5.3.2) |
-| Serialization | kotlinx.serialization.json 1.9.0 (wire protocol) |
-| Companion transport | Google Play services Wearable 19.0.0 (Data Layer) |
-| Coil | 3.5.0 |
+| WorkManager | 2.12.0 |
+| DataStore | 1.3.0 |
+| Jellyfin SDK | 1.8.12 (OkHttp 5.5.1) |
+| Serialization | kotlinx.serialization.json 1.13.0 (wire protocol) |
+| Companion transport | Google Play services Wearable 20.0.1 (Data Layer) |
+| Coil | 3.6.3 |
 | compileSdk | 37 (CI provisions `platforms;android-37.0` via absolute-path sdkmanager) |
 | minSdk | 34 for `:app` (Wear OS 5+); 26 for `:core` and `:mobile` |
 | targetSdk | 36 |
@@ -56,7 +56,7 @@ Every dependency and plugin version is declared in the version catalog; no build
 - **Sync, download, and playback exist** — `SyncEngine` runs the diff → budget → enqueue/remove/log pipeline over the pure `SyncPlan`, `BudgetPlanner`, and `SyncStateReconciler`; `ReconWorker` and `SyncScheduler` schedule periodic passes (charging + unmetered constraints, configurable 6–168 h, default 24 h) and manual expedited passes with Horologist Wi-Fi acquisition and consent. `JellyDownloadService` extends Media3 `DownloadService` (`dataSync` foreground service, `WorkManagerScheduler` re-arm, Range-resumable downloads, PAUSED state, DEC-005). `JellyPlaybackService` is a Media3 `MediaSessionService` with a cache-only ExoPlayer (no streaming), audio offload, a Bluetooth speaker guard, and a persisted queue [VERIFIED: `app/src/main/java/com/example/jellywrist/sync/`, `download/`, `playback/`, `network/`].
 - **Companion protocol exists** — versioned Wearable Data Layer paths under `/jellywrist/*/v1` (`WirePaths`) carry setup, status, pin/unpin, and sync-now messages; the watch advertises the `jellywrist_watch` capability [VERIFIED: `core/src/main/.../wire/Wire.kt`, `app/.../companion/`, `mobile/.../datalayer/`].
 - **Settings and Wear extras exist** — DataStore-backed settings (quota, charging/unmetered constraints, periodicity, pinned certificate), sync log, factory reset, and a "Resume playback" Tile [VERIFIED: `SettingsRepository.kt`, `LocalDataReset.kt`, `JellyTile.kt`].
-- **UI status** — the shipped watch UI is the Aurora-era screen set; the DEC-014 full redesign is still PROPOSED and not implemented [VERIFIED: `specs/DECISION_LOG.md`, `app/src/main/java/com/example/jellywrist/ui/`].
+- **UI status** — the watch UI implements the Watch Launcher Hub redesign (**DEC-017**, 2026-12-15), designed independently of the unapproved `DEC-014` proposal (now superseded). Every scrollable screen uses `WatchScreenColumn` (`ScreenScaffold` `contentPadding` + `TransformingLazyColumn` with rotary scroll and `key`/`contentType`), `@Immutable` UI state models, bounded list windows (`40` browse collections, `30` detail tracks, `15` active + `5` waiting/error sync rows, `10` random-mix previews, `10` sync log entries), `NowPlayingPill` on all drilldown screens plus notification/Tile deep links to `player`/`sync`, `ErrorMapper` classified errors, Coil `16 MiB` memory cache + `64 MiB` disk cache, and a `<= 200`-track random mix with selected-playlist budget priority in `SyncEngine` [VERIFIED: `specs/DECISION_LOG.md`, `app/src/main/java/com/example/jellywrist/ui/`, `sync/SyncEngine.kt`].
 
 ## Data ownership and lifecycle
 - **Local Room database exists** (schema version 2) in app-private storage. No production data ships with the app; a first install starts empty [VERIFIED: `JellyDatabase.kt`, tree scan].
@@ -128,7 +128,7 @@ Still open:
 Additional open items from PLAN.md §12 (product questions not yet asked in the batch):
 - Final app name and icon — settled by DEC-012 (JellyWrist; Orbit Pulse mark) [VERIFIED: `specs/DECISION_LOG.md`, `docs/brand/`].
 - Default sync periodicity — implemented as a user setting (6–168 h, default 24 h); the product default has not been separately approved [VERIFIED: `SettingsRepository.kt`, `SyncScheduler.kt`].
-- Collection pin limit / UX for large libraries on small screens — still open; no pin cap is implemented, and a full watch-UI redesign is proposed but not implemented (DEC-014) [VERIFIED: source tree scan, `specs/DECISION_LOG.md`].
+- Collection pin limit / UX for large libraries on small screens — large-library UX is mitigated by `DEC-017` (segmented `BrowseScreen`, bounded display windows `40`/`30`/`15`/`10`, and `RANDOM_MAX_COUNT = 200`); whether to enforce an explicit collection pin count cap remains open (`GAP-005`) [VERIFIED: source tree scan, `specs/DECISION_LOG.md`].
 
 ## Sources used
 | Source | Sections consulted | Role |

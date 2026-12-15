@@ -6,68 +6,91 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
 import androidx.wear.compose.material3.AppScaffold
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.TimeText
-import androidx.navigation.navArgument
 import androidx.wear.compose.navigation.SwipeDismissableNavHost
 import androidx.wear.compose.navigation.composable
 import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
-import com.example.jellywrist.ui.screens.onboarding.OnboardingContent
-import com.example.jellywrist.ui.screens.onboarding.OnboardingViewModel
-import com.example.jellywrist.ui.screens.settings.SettingsScreen
-import com.example.jellywrist.ui.screens.settings.SettingsViewModel
-import com.example.jellywrist.ui.screens.onboarding.OnboardingUiState
-import com.example.jellywrist.ui.screens.downloads.DownloadsScreen
-import com.example.jellywrist.ui.screens.downloads.DownloadsViewModel
+import com.example.jellywrist.data.repo.LibraryRepository
+import com.example.jellywrist.ui.screens.browse.BrowseScreen
+import com.example.jellywrist.ui.screens.browse.BrowseViewModel
+import com.example.jellywrist.ui.screens.hub.HubScreen
+import com.example.jellywrist.ui.screens.hub.HubViewModel
 import com.example.jellywrist.ui.screens.library.CollectionDetailScreen
 import com.example.jellywrist.ui.screens.library.CollectionDetailViewModel
-import com.example.jellywrist.ui.screens.library.LibraryScreen
+import com.example.jellywrist.ui.screens.onboarding.OnboardingContent
+import com.example.jellywrist.ui.screens.onboarding.OnboardingUiState
+import com.example.jellywrist.ui.screens.onboarding.OnboardingViewModel
 import com.example.jellywrist.ui.screens.player.PlayerScreen
 import com.example.jellywrist.ui.screens.player.PlayerViewModel
-import com.example.jellywrist.ui.screens.library.LibraryViewModel
+import com.example.jellywrist.ui.screens.random.RandomMixScreen
+import com.example.jellywrist.ui.screens.random.RandomMixViewModel
+import com.example.jellywrist.ui.screens.settings.SettingsLogScreen
+import com.example.jellywrist.ui.screens.settings.SettingsScreen
+import com.example.jellywrist.ui.screens.settings.SettingsStorageScreen
+import com.example.jellywrist.ui.screens.settings.SettingsViewModel
+import com.example.jellywrist.ui.screens.sync.SyncScreen
+import com.example.jellywrist.ui.screens.sync.SyncViewModel
 import com.example.jellywrist.ui.theme.JellyWristTheme
 
 /**
- * Navigation routes.
- *
- * Centralized here so every screen is reachable without cross-screen dependencies:
- * a collection detail must be able to open the player without knowing the graph.
+ * Navigation routes for the Watch Launcher Hub + Push Destinations graph.
  */
 object JellyRoutes {
     const val ONBOARDING = "onboarding"
-    const val LIBRARY = "library"
-    const val DOWNLOADS = "downloads"
+    const val HUB = "hub"
     const val PLAYER = "player"
-    const val SETTINGS = "settings"
-
-    /** Collection detail; [ARG_COLLECTION_ID] is the Jellyfin id. */
+    const val BROWSE = "browse"
+    const val RANDOM_MIX = "random_mix"
     const val COLLECTION_DETAIL = "collection/{collectionId}"
     const val ARG_COLLECTION_ID = "collectionId"
+    const val SYNC = "sync"
+    const val SETTINGS = "settings"
+    const val SETTINGS_STORAGE = "settings/storage"
+    const val SETTINGS_LOG = "settings/log"
 
     fun collectionDetail(collectionId: String) = "collection/$collectionId"
 }
 
 /**
- * Navigation host.
+ * Root Wear navigation host.
  *
- * The start destination depends on whether a session exists: [hasSession] is evaluated
- * once after the explicit authentication bootstrap state has completed.
- * After authentication, the home screen is removed from the back stack: a swipe must
- * not bring the user back to the sign-in screen.
- *
- * The "Aurora" theme ([JellyWristTheme]) wraps the whole graph. Each screen manages its
- * own `ScreenScaffold` + `TimeText` (except onboarding, whose scaffold stays here).
+ * Uses [SwipeDismissableNavHost] inside [AppScaffold] and [JellyWristTheme].
+ * Enforces the signed-out deep-link guard so a stale notification or Tile intent
+ * never navigates an unauthenticated watch past [JellyRoutes.ONBOARDING].
  */
 @Composable
 fun JellyNav(
-    appName: String,
     hasSession: Boolean,
     recoveredCorruptStore: Boolean = false,
+    pendingDestination: String? = null,
+    onConsumeDestination: () -> Unit = {},
 ) {
     val navController = rememberSwipeDismissableNavController()
     val start = remember(hasSession) {
-        if (hasSession) JellyRoutes.LIBRARY else JellyRoutes.ONBOARDING
+        if (hasSession) JellyRoutes.HUB else JellyRoutes.ONBOARDING
+    }
+    val playerViewModel: PlayerViewModel = hiltViewModel()
+    val playerSnapshot by playerViewModel.snapshot.collectAsStateWithLifecycle()
+
+    LaunchedEffect(pendingDestination, hasSession) {
+        val destination = pendingDestination ?: return@LaunchedEffect
+        val currentRoute = navController.currentDestination?.route
+        val isSignedOut = !hasSession && (currentRoute == null || currentRoute == JellyRoutes.ONBOARDING)
+        if (isSignedOut || currentRoute == JellyRoutes.ONBOARDING) {
+            onConsumeDestination()
+            return@LaunchedEffect
+        }
+        if (destination == JellyRoutes.PLAYER || destination == JellyRoutes.SYNC) {
+            navController.navigate(destination) {
+                popUpTo(JellyRoutes.HUB) { inclusive = false }
+                launchSingleTop = true
+            }
+        }
+        onConsumeDestination()
     }
 
     JellyWristTheme {
@@ -82,7 +105,7 @@ fun JellyNav(
 
                     LaunchedEffect(state) {
                         if (state is OnboardingUiState.Authenticated) {
-                            navController.navigate(JellyRoutes.LIBRARY) {
+                            navController.navigate(JellyRoutes.HUB) {
                                 popUpTo(JellyRoutes.ONBOARDING) { inclusive = true }
                             }
                         }
@@ -101,63 +124,129 @@ fun JellyNav(
                     }
                 }
 
-                composable(JellyRoutes.LIBRARY) {
-                    val viewModel: LibraryViewModel = hiltViewModel()
+                composable(JellyRoutes.HUB) {
+                    val viewModel: HubViewModel = hiltViewModel()
                     val state by viewModel.uiState.collectAsStateWithLifecycle()
-                    val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
-                    val randomSyncState by viewModel.randomSyncState.collectAsStateWithLifecycle()
 
-                    LibraryScreen(
+                    HubScreen(
                         state = state,
-                        selectedTab = selectedTab,
-                        randomSyncState = randomSyncState,
-                        onTabChange = viewModel::selectTab,
-                        onRefresh = viewModel::refresh,
+                        playerSnapshot = playerSnapshot,
+                        onTogglePlayPause = playerViewModel::togglePlayPause,
+                        onOpenPlayer = { navController.navigate(JellyRoutes.PLAYER) },
                         onCollectionClick = { collectionId ->
                             navController.navigate(JellyRoutes.collectionDetail(collectionId))
                         },
-                        onSyncRandomSongs = viewModel::syncRandomSongs,
-                        onConfirmRandomMetered = viewModel::confirmRandomSyncOnMetered,
-                        onDismissRandomPrompt = viewModel::dismissRandomSyncPrompt,
-                        onConfirmBatteryWarning = viewModel::confirmBatteryWarning,
-                        onDismissBatteryWarning = viewModel::dismissBatteryWarning,
-                        onNavigateDownloads = { navController.navigate(JellyRoutes.DOWNLOADS) },
-                        onNavigateSettings = { navController.navigate(JellyRoutes.SETTINGS) },
-                    )
-                }
-
-                composable(JellyRoutes.DOWNLOADS) {
-                    val viewModel: DownloadsViewModel = hiltViewModel()
-                    val state by viewModel.uiState.collectAsStateWithLifecycle()
-                    val meteredPrompt by viewModel.meteredPrompt.collectAsStateWithLifecycle()
-                    val batteryWarning by viewModel.batteryWarning.collectAsStateWithLifecycle()
-
-                    DownloadsScreen(
-                        state = state,
-                        meteredPrompt = meteredPrompt,
-                        batteryWarning = batteryWarning,
-                        onRemoveTracks = viewModel::removeTracks,
-                        onSyncNow = viewModel::syncNow,
-                        onConfirmMeteredSync = viewModel::confirmMeteredSync,
-                        onDismissMeteredPrompt = viewModel::dismissMeteredPrompt,
-                        onConfirmBatterySync = viewModel::confirmBatterySync,
-                        onDismissBatteryWarning = viewModel::dismissBatteryWarning,
+                        onOpenBrowse = { navController.navigate(JellyRoutes.BROWSE) },
+                        onOpenRandomMix = { navController.navigate(JellyRoutes.RANDOM_MIX) },
+                        onOpenSync = { navController.navigate(JellyRoutes.SYNC) },
+                        onOpenSettings = { navController.navigate(JellyRoutes.SETTINGS) },
                     )
                 }
 
                 composable(JellyRoutes.PLAYER) {
-                    val viewModel: PlayerViewModel = hiltViewModel()
-                    val snapshot by viewModel.snapshot.collectAsStateWithLifecycle()
-
                     PlayerScreen(
-                        snapshot = snapshot,
-                        onTogglePlayPause = viewModel::togglePlayPause,
-                        onNext = viewModel::next,
-                        onPrevious = viewModel::previous,
-                        onToggleShuffle = viewModel::toggleShuffle,
-                        onCycleRepeat = viewModel::cycleRepeat,
-                        onRotaryDelta = viewModel::onRotaryDelta,
-                        onSeekTo = viewModel::seekTo,
+                        snapshot = playerSnapshot,
+                        onTogglePlayPause = playerViewModel::togglePlayPause,
+                        onNext = playerViewModel::next,
+                        onPrevious = playerViewModel::previous,
+                        onToggleShuffle = playerViewModel::toggleShuffle,
+                        onCycleRepeat = playerViewModel::cycleRepeat,
+                        onRotaryDelta = playerViewModel::onRotaryDelta,
+                        onSeekTo = playerViewModel::seekTo,
+                        onOpenBrowse = { navController.navigate(JellyRoutes.BROWSE) },
+                        onOpenRandomMix = { navController.navigate(JellyRoutes.RANDOM_MIX) },
+                    )
+                }
+
+                composable(JellyRoutes.BROWSE) {
+                    val viewModel: BrowseViewModel = hiltViewModel()
+                    val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+                    BrowseScreen(
+                        state = state,
+                        playerSnapshot = playerSnapshot,
+                        onOpenPlayer = { navController.navigate(JellyRoutes.PLAYER) },
+                        onCategoryChange = viewModel::selectCategory,
+                        onRefresh = viewModel::refresh,
+                        onShowMore = viewModel::showMore,
+                        onCollectionClick = { collectionId ->
+                            navController.navigate(JellyRoutes.collectionDetail(collectionId))
+                        },
+                        onOpenSettings = { navController.navigate(JellyRoutes.SETTINGS) },
+                    )
+                }
+
+                composable(JellyRoutes.RANDOM_MIX) {
+                    val viewModel: RandomMixViewModel = hiltViewModel()
+                    val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+                    RandomMixScreen(
+                        state = state,
+                        playerSnapshot = playerSnapshot,
+                        onOpenPlayer = { navController.navigate(JellyRoutes.PLAYER) },
+                        onSelectCount = viewModel::selectCount,
+                        onSyncMix = viewModel::syncMix,
+                        onConfirmConsent = viewModel::confirmConsent,
+                        onDismissConsent = viewModel::dismissConsent,
+                        onPlayMix = {
+                            playerViewModel.playCollection(LibraryRepository.RANDOM_COLLECTION_ID, 0)
+                            navController.navigate(JellyRoutes.PLAYER)
+                        },
+                        onRemoveMix = viewModel::removeMix,
+                        onViewAllTracks = {
+                            navController.navigate(
+                                JellyRoutes.collectionDetail(LibraryRepository.RANDOM_COLLECTION_ID),
+                            )
+                        },
+                        onOpenSettings = { navController.navigate(JellyRoutes.SETTINGS) },
+                    )
+                }
+
+                composable(
+                    route = JellyRoutes.COLLECTION_DETAIL,
+                    arguments = listOf(
+                        navArgument(JellyRoutes.ARG_COLLECTION_ID) {
+                            type = NavType.StringType
+                        },
+                    ),
+                ) {
+                    val viewModel: CollectionDetailViewModel = hiltViewModel()
+                    val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+                    CollectionDetailScreen(
+                        state = state,
+                        playerSnapshot = playerSnapshot,
+                        onOpenPlayer = { navController.navigate(JellyRoutes.PLAYER) },
+                        onTogglePinned = viewModel::togglePinned,
+                        onConfirmConsent = viewModel::confirmConsent,
+                        onDismissConsent = viewModel::dismissConsent,
+                        onRefresh = viewModel::refresh,
+                        onShowMore = viewModel::showMore,
+                        onPlayCollection = {
+                            playerViewModel.playCollection(viewModel.collectionId, 0)
+                            navController.navigate(JellyRoutes.PLAYER)
+                        },
+                        onTrackClick = { index ->
+                            playerViewModel.playCollection(viewModel.collectionId, index)
+                            navController.navigate(JellyRoutes.PLAYER)
+                        },
+                        onOpenSettings = { navController.navigate(JellyRoutes.SETTINGS) },
+                    )
+                }
+
+                composable(JellyRoutes.SYNC) {
+                    val viewModel: SyncViewModel = hiltViewModel()
+                    val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+                    SyncScreen(
+                        state = state,
+                        playerSnapshot = playerSnapshot,
+                        onOpenPlayer = { navController.navigate(JellyRoutes.PLAYER) },
+                        onSyncNow = viewModel::syncNow,
+                        onConfirmConsent = viewModel::confirmConsent,
+                        onDismissConsent = viewModel::dismissConsent,
+                        onOpenStorageSettings = { navController.navigate(JellyRoutes.SETTINGS_STORAGE) },
+                        onOpenSyncLog = { navController.navigate(JellyRoutes.SETTINGS_LOG) },
                     )
                 }
 
@@ -167,14 +256,15 @@ fun JellyNav(
 
                     SettingsScreen(
                         state = state,
-                        onQuotaChange = viewModel::setQuotaBytes,
+                        playerSnapshot = playerSnapshot,
+                        onOpenPlayer = { navController.navigate(JellyRoutes.PLAYER) },
                         onRequiresChargingChange = viewModel::setRequiresCharging,
                         onUnmeteredOnlyChange = viewModel::setUnmeteredOnly,
-                        onPeriodicityChange = viewModel::setPeriodicityHours,
+                        onCyclePeriodicity = viewModel::cyclePeriodicity,
+                        onOpenStorage = { navController.navigate(JellyRoutes.SETTINGS_STORAGE) },
+                        onOpenSyncLog = { navController.navigate(JellyRoutes.SETTINGS_LOG) },
                         onSignOut = {
                             viewModel.signOut {
-                                // Restart the activity to return to the home screen
-                                // after the data purge
                                 navController.navigate(JellyRoutes.ONBOARDING) {
                                     popUpTo(0) { inclusive = true }
                                 }
@@ -183,37 +273,26 @@ fun JellyNav(
                     )
                 }
 
-                composable(
-                    route = JellyRoutes.COLLECTION_DETAIL,
-                    arguments = listOf(
-                        navArgument(JellyRoutes.ARG_COLLECTION_ID) {
-                            type = androidx.navigation.NavType.StringType
-                        },
-                    ),
-                ) {
-                    val viewModel: CollectionDetailViewModel = hiltViewModel()
-                    val playerViewModel: PlayerViewModel = hiltViewModel()
-                    val collection by viewModel.collection.collectAsStateWithLifecycle()
-                    val tracks by viewModel.tracks.collectAsStateWithLifecycle()
-                    val baseUrl by viewModel.baseUrl.collectAsStateWithLifecycle()
-                    val refreshError by viewModel.refreshError.collectAsStateWithLifecycle()
-                    val consentPrompt by viewModel.consentPrompt.collectAsStateWithLifecycle()
+                composable(JellyRoutes.SETTINGS_STORAGE) {
+                    val viewModel: SettingsViewModel = hiltViewModel()
+                    val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-                    CollectionDetailScreen(
-                        collectionName = collection?.name.orEmpty(),
-                        tracks = tracks,
-                        baseUrl = baseUrl,
-                        pinned = collection?.pinned ?: false,
-                        estimatedBytes = collection?.estimatedBytes ?: 0L,
-                        refreshError = refreshError,
-                        consentPrompt = consentPrompt,
-                        onPinnedChange = viewModel::setPinned,
-                        onConsentConfirm = viewModel::confirmConsent,
-                        onConsentDismiss = viewModel::dismissConsent,
-                        onTrackClick = { index ->
-                            playerViewModel.playCollection(viewModel.collectionId, index)
-                            navController.navigate(JellyRoutes.PLAYER)
-                        },
+                    SettingsStorageScreen(
+                        state = state,
+                        playerSnapshot = playerSnapshot,
+                        onOpenPlayer = { navController.navigate(JellyRoutes.PLAYER) },
+                        onQuotaChange = viewModel::setQuotaBytes,
+                    )
+                }
+
+                composable(JellyRoutes.SETTINGS_LOG) {
+                    val viewModel: SettingsViewModel = hiltViewModel()
+                    val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+                    SettingsLogScreen(
+                        state = state,
+                        playerSnapshot = playerSnapshot,
+                        onOpenPlayer = { navController.navigate(JellyRoutes.PLAYER) },
                     )
                 }
             }

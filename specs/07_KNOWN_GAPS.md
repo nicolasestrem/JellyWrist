@@ -4,18 +4,25 @@
 
 ## Open gaps
 
-### GAP-005 — Collection pin limit and large-library UX remain open
+### GAP-005 — Collection pin limit remains open (large-library UX mitigated)
 - Type: product uncertainty
-- Description: The collection pin limit and the UX for large libraries on a small screen are still
-  open. Two items originally listed here are settled: the final app name/icon by DEC-012, and
-  default sync periodicity as a user setting (6–168 h, default 24 h).
-- Evidence/sources: PLAN.md §12; DEC-012; `SettingsRepository.kt`, `SyncScheduler.kt` [VERIFIED].
-- Why it matters: A pin cap affects storage planning and the browse UX; it does not block the
-  shipped functionality.
+- Description: Large-library UX on small Wear OS screens is substantially mitigated by `DEC-017`
+  (segmented `BrowseScreen` with no flat Songs dump, bounded display windows of `40` collections /
+  `30` detail tracks / `15` active sync tracks / `10` random-mix previews, and `RANDOM_MAX_COUNT = 200`
+  with selected-playlist budget priority). Whether to enforce an explicit maximum number of pinned
+  collections (beyond the user-configured storage quota) remains open. Two items originally listed
+  here were settled earlier: the final app name/icon by DEC-012, and default sync periodicity as a
+  user setting (6–168 h, default 24 h).
+- Evidence/sources: PLAN.md §12; DEC-012; DEC-017; `BrowseViewModel.kt`, `CollectionDetailViewModel.kt`,
+  `SyncViewModel.kt`, `RandomMixViewModel.kt`, `LibraryRepository.kt`, `SettingsRepository.kt`,
+  `SyncScheduler.kt` [VERIFIED].
+- Why it matters: An explicit pin cap would bound total metadata sync work per pass; storage
+  usage itself is already bounded by the user quota (`BudgetPlanner`) and the `<= 200` random-mix cap.
 - Work blocked: Later product polish only.
-- Resolution needed: Human product decision in a future milestone.
+- Resolution needed: Human product decision in a future milestone (whether a hard pin-count cap is
+  wanted beyond quota).
 - Owner: nicolasestrem
-- Status: OPEN
+- Status: OPEN — large-library UX mitigated (DEC-017); explicit pin limit open.
 
 ### GAP-007 — Lite flavor feature set and mechanism undefined
 - Type: product ambiguity

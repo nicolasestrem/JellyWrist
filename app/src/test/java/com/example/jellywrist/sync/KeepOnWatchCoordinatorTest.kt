@@ -95,12 +95,89 @@ class KeepOnWatchCoordinatorTest {
         assertEquals(emptyList<Pair<Boolean, Boolean>>(), sync.syncNowCalls)
     }
 
+    @Test
+    fun `request does not invoke onAuthorized while Battery consent is pending or dismissed`() = runTest {
+        preconditions.warnBeforeManualSync = true
+        var authorizedCount = 0
+
+        coordinator.request { authorizedCount++ }
+
+        assertEquals(ConsentPrompt.Battery, coordinator.prompt.value)
+        assertEquals(0, authorizedCount)
+        assertEquals(emptyList<Pair<Boolean, Boolean>>(), sync.syncNowCalls)
+
+        coordinator.dismiss()
+
+        assertNull(coordinator.prompt.value)
+        assertEquals(0, authorizedCount)
+        assertEquals(emptyList<Pair<Boolean, Boolean>>(), sync.syncNowCalls)
+    }
+
+    @Test
+    fun `request does not invoke onAuthorized while Metered consent is pending or dismissed`() = runTest {
+        preconditions.unmetered = false
+        var authorizedCount = 0
+
+        coordinator.request { authorizedCount++ }
+
+        assertEquals(ConsentPrompt.Metered, coordinator.prompt.value)
+        assertEquals(0, authorizedCount)
+        assertEquals(emptyList<Pair<Boolean, Boolean>>(), sync.syncNowCalls)
+
+        coordinator.dismiss()
+
+        assertNull(coordinator.prompt.value)
+        assertEquals(0, authorizedCount)
+        assertEquals(emptyList<Pair<Boolean, Boolean>>(), sync.syncNowCalls)
+    }
+
+    @Test
+    fun `request invokes onAuthorized immediately before syncNow once consent is granted`() = runTest {
+        preconditions.warnBeforeManualSync = true
+        preconditions.unmetered = false
+        val events = mutableListOf<String>()
+        sync.onSyncNow = { events.add("syncNow") }
+
+        coordinator.request { events.add("onAuthorized") }
+        assertEquals(ConsentPrompt.Battery, coordinator.prompt.value)
+        assertEquals(emptyList<String>(), events)
+
+        coordinator.confirm()
+        assertEquals(ConsentPrompt.Metered, coordinator.prompt.value)
+        assertEquals(emptyList<String>(), events)
+
+        coordinator.confirm()
+        assertNull(coordinator.prompt.value)
+        assertEquals(listOf("onAuthorized", "syncNow"), events)
+        assertEquals(listOf(true to true), sync.syncNowCalls)
+
+        // Subsequent request without callback must not re-invoke the previous callback.
+        preconditions.warnBeforeManualSync = false
+        preconditions.unmetered = true
+        coordinator.request()
+        assertEquals(listOf("onAuthorized", "syncNow", "syncNow"), events)
+    }
+
+    @Test
+    fun `request with no pending consent invokes onAuthorized immediately before syncNow`() = runTest {
+        val events = mutableListOf<String>()
+        sync.onSyncNow = { events.add("syncNow") }
+
+        coordinator.request { events.add("onAuthorized") }
+
+        assertNull(coordinator.prompt.value)
+        assertEquals(listOf("onAuthorized", "syncNow"), events)
+        assertEquals(listOf(false to false), sync.syncNowCalls)
+    }
+
     private class RecordingSyncControl : SyncControl {
         val syncNowCalls = mutableListOf<Pair<Boolean, Boolean>>()
         var automaticOneShotCalls = 0
+        var onSyncNow: (() -> Unit)? = null
 
         override suspend fun syncNow(allowMetered: Boolean, allowLowBattery: Boolean) {
             syncNowCalls.add(allowMetered to allowLowBattery)
+            onSyncNow?.invoke()
         }
 
         override suspend fun scheduleAutomaticOneShot() {

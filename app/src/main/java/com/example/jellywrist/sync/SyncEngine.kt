@@ -1,6 +1,7 @@
 package com.example.jellywrist.sync
 
 import com.example.jellywrist.data.db.CollectionDao
+import com.example.jellywrist.data.db.CollectionEntity
 import com.example.jellywrist.data.db.CollectionType
 import com.example.jellywrist.data.db.CollectionTrackDao
 import com.example.jellywrist.data.db.CollectionTrackEntity
@@ -148,13 +149,17 @@ class SyncEngine @Inject constructor(
 
         return try {
             val pinnedCollections = collectionDao.pinned()
+                .sortedWith(compareBy<CollectionEntity> { it.localOnly }.thenBy { it.name })
             SyncTrace.i("pass start pinnedCollections=${pinnedCollections.size} wasPaused=$wasPaused")
             if (pinnedCollections.isEmpty()) {
+                removed = purgeDatabaseOrphans()
                 syncLogDao.upsert(logEntry.copy(
                     finishedAtEpochMs = System.currentTimeMillis(),
+                    removed = removed,
                     outcome = SyncOutcome.SUCCESS,
                     message = "No pinned collection",
                 ))
+                SyncTrace.i("pass end outcome=SUCCESS pinned=0 removed=$removed")
                 return SyncOutcome.SUCCESS
             }
 
@@ -346,24 +351,7 @@ class SyncEngine @Inject constructor(
             // the SQL refcount catches it. Without this sweep, each re-draw would leave
             // its orphaned bytes in the cache until the quota is saturated
             // (REQ-006 / REQ-008).
-            val dbOrphans = collectionTrackDao.orphanTrackIds()
-                .filter { it !in decision.toRemove }
-                .filter { trackId ->
-                    val t = trackDao.byId(trackId)
-                    t != null && (t.state != TrackState.TO_DOWNLOAD || t.downloadedBytes > 0L)
-                }
-            if (dbOrphans.isNotEmpty()) {
-                downloader.remove(dbOrphans)
-                for (trackId in dbOrphans) {
-                    trackDao.updateProgress(
-                        id = trackId,
-                        state = TrackState.TO_DOWNLOAD,
-                        downloadedBytes = 0L,
-                        error = null,
-                    )
-                }
-                removed += dbOrphans.size
-            }
+            removed += purgeDatabaseOrphans(alreadyRemoved = decision.toRemove.toSet())
 
             // ── 6. Mark budget-deferred tracks ────────────────────────────────
             for (trackId in decision.toDeferForBudget) {
@@ -455,5 +443,26 @@ class SyncEngine @Inject constructor(
             // Log rotation: keep only the last 50 passes (§8 task 13)
             syncLogDao.trimTo(keep = 50)
         }
+    }
+
+    private suspend fun purgeDatabaseOrphans(alreadyRemoved: Set<String> = emptySet()): Int {
+        val dbOrphans = collectionTrackDao.orphanTrackIds()
+            .filter { it !in alreadyRemoved }
+            .filter { trackId ->
+                val t = trackDao.byId(trackId)
+                t != null && (t.state != TrackState.TO_DOWNLOAD || t.downloadedBytes > 0L)
+            }
+        if (dbOrphans.isNotEmpty()) {
+            downloader.remove(dbOrphans)
+            for (trackId in dbOrphans) {
+                trackDao.updateProgress(
+                    id = trackId,
+                    state = TrackState.TO_DOWNLOAD,
+                    downloadedBytes = 0L,
+                    error = null,
+                )
+            }
+        }
+        return dbOrphans.size
     }
 }

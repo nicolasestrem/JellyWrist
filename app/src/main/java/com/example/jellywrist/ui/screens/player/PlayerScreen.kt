@@ -5,8 +5,11 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -33,6 +37,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,30 +52,23 @@ import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.TimeText
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.example.jellywrist.R
 import com.example.jellywrist.playback.PlayerUiSnapshot
 import com.example.jellywrist.ui.components.AuroraButton
 import com.example.jellywrist.ui.components.AuroraSeekBar
+import com.example.jellywrist.ui.components.WatchRow
+import com.example.jellywrist.ui.components.WatchRowStyle
 import com.example.jellywrist.ui.components.formatDuration
 import com.example.jellywrist.ui.theme.auroraScrimCenter
 
 /**
- * Player screen — the "Aurora" visual showcase (PLAN.md §6).
+ * Full-screen Aurora audio player + crown volume.
  *
- * Faded artwork background under a centered radial scrim, title/artist, draggable
- * signature progress bar, transport row (previous / play-pause / next) and
- * secondary row (shuffle / repeat).
- *
- * - **Progress bar** ([AuroraSeekBar]): converts the touch position to
- *   milliseconds and routes the request to the ViewModel via [onSeekTo].
- *   Disabled while `durationMs == 0` (no media loaded).
- * - **Crown = volume** (PLAN.md §5): rotary events are captured by
- *   [onRotaryScrollEvent] on a focused node and routed to the system volume via
- *   the ViewModel ([com.google.android.horologist.audio.SystemAudioRepository]).
- * - Touch targets ≥ 40 dp; the central play/pause button is 56 dp and carries the
- *   signature gradient via [AuroraButton].
- * - Without an active queue, an empty state points to the library — never a
- *   silent screen.
+ * Consumes [ScreenScaffold]'s `contentPadding` so the track title clears `TimeText`
+ * and bottom controls clear the round bezel. Empty state offers 1-tap actions to
+ * Browse Library or Random Mix.
  */
 @Composable
 fun PlayerScreen(
@@ -81,6 +80,8 @@ fun PlayerScreen(
     onCycleRepeat: () -> Unit,
     onRotaryDelta: (Float) -> Unit,
     onSeekTo: (Long) -> Unit,
+    onOpenBrowse: () -> Unit,
+    onOpenRandomMix: () -> Unit,
 ) {
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
@@ -94,9 +95,25 @@ fun PlayerScreen(
             R.string.player_repeat
         },
     )
+    val context = LocalContext.current
+    val artworkRequest = remember(context, snapshot.artworkUri) {
+        snapshot.artworkUri?.let { uri ->
+            ImageRequest.Builder(context)
+                .data(uri)
+                .crossfade(true)
+                .build()
+        }
+    }
+    val layoutDirection = LocalLayoutDirection.current
 
+    ScreenScaffold(timeText = { TimeText() }) { scaffoldPadding ->
+        val safePadding = PaddingValues(
+            start = maxOf(scaffoldPadding.calculateStartPadding(layoutDirection), 14.dp),
+            top = scaffoldPadding.calculateTopPadding(),
+            end = maxOf(scaffoldPadding.calculateEndPadding(layoutDirection), 14.dp),
+            bottom = scaffoldPadding.calculateBottomPadding(),
+        )
 
-    ScreenScaffold(timeText = { TimeText() }) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -107,10 +124,9 @@ fun PlayerScreen(
                 .focusRequester(focusRequester)
                 .focusable(),
         ) {
-            // Artwork in the background, faded to preserve legibility (and ambient mode).
-            if (snapshot.artworkUri != null) {
+            if (artworkRequest != null) {
                 AsyncImage(
-                    model = snapshot.artworkUri,
+                    model = artworkRequest,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
@@ -118,39 +134,50 @@ fun PlayerScreen(
                         .alpha(BACKGROUND_ARTWORK_ALPHA),
                 )
             }
-            // Centered radial scrim: guarantees text contrast over the artwork.
             Box(modifier = Modifier.fillMaxSize().background(auroraScrimCenter()))
 
-            // Empty state: no active queue — point the user to the library.
             if (!snapshot.hasQueue) {
                 Column(
-                    modifier = Modifier.fillMaxSize().padding(16.dp),
-                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(safePadding),
+                    verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.MusicNote,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(40.dp),
+                        modifier = Modifier.size(34.dp),
                     )
-                    Spacer(Modifier.height(8.dp))
                     Text(
                         text = stringResource(R.string.player_empty),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodySmall,
                         textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    WatchRow(
+                        label = stringResource(R.string.player_open_browse),
+                        leadingIcon = Icons.Rounded.LibraryMusic,
+                        style = WatchRowStyle.Primary,
+                        onClick = onOpenBrowse,
+                    )
+                    WatchRow(
+                        label = stringResource(R.string.player_open_random_mix),
+                        leadingIcon = Icons.Rounded.Shuffle,
+                        style = WatchRowStyle.Tonal,
+                        onClick = onOpenRandomMix,
                     )
                 }
                 return@Box
             }
 
-            // Main player content.
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp),
+                    .padding(safePadding),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -162,7 +189,7 @@ fun PlayerScreen(
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
                 )
-                if (snapshot.artist != null) {
+                if (!snapshot.artist.isNullOrBlank()) {
                     Text(
                         text = snapshot.artist,
                         style = MaterialTheme.typography.bodySmall,
@@ -173,7 +200,7 @@ fun PlayerScreen(
                     )
                 }
 
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(8.dp))
 
                 AuroraSeekBar(
                     positionMs = snapshot.positionMs,
@@ -200,9 +227,8 @@ fun PlayerScreen(
                     )
                 }
 
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
 
-                // Transport row.
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
@@ -251,7 +277,6 @@ fun PlayerScreen(
 
                 Spacer(Modifier.height(6.dp))
 
-                // Secondary row: shuffle + repeat.
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
@@ -297,5 +322,4 @@ fun PlayerScreen(
     }
 }
 
-/** Artwork faded enough to stay legible and avoid ambient burn-in risk. */
 private const val BACKGROUND_ARTWORK_ALPHA = 0.35f

@@ -192,9 +192,40 @@ interface CollectionTrackDao {
         insertAll(links)
     }
 
+    /** Per-collection track counts grouped by [TrackState] for Hub/Browse status labels. */
+    @Query(
+        """
+        SELECT
+            ct.collectionId AS collectionId,
+            COUNT(*) AS total,
+            COALESCE(SUM(CASE WHEN t.state = 'READY' THEN 1 ELSE 0 END), 0) AS ready,
+            COALESCE(SUM(CASE WHEN t.state = 'UNSUPPORTED' THEN 1 ELSE 0 END), 0) AS unsupported,
+            COALESCE(SUM(CASE WHEN t.state = 'DOWNLOADING' THEN 1 ELSE 0 END), 0) AS downloading,
+            COALESCE(SUM(CASE WHEN t.state = 'TO_DOWNLOAD' THEN 1 ELSE 0 END), 0) AS toDownload,
+            COALESCE(SUM(CASE WHEN t.state = 'PENDING_BUDGET' THEN 1 ELSE 0 END), 0) AS pendingBudget,
+            COALESCE(SUM(CASE WHEN t.state = 'ERROR' THEN 1 ELSE 0 END), 0) AS error
+        FROM collection_tracks ct
+        INNER JOIN tracks t ON t.id = ct.trackId
+        GROUP BY ct.collectionId
+        """,
+    )
+    fun observeStateCounts(): Flow<List<CollectionTrackStateCounts>>
+
     @Query("DELETE FROM collection_tracks")
     suspend fun clear()
 }
+
+/** Precomputed per-collection track counts grouped by download state. */
+data class CollectionTrackStateCounts(
+    val collectionId: String,
+    val total: Int,
+    val ready: Int,
+    val unsupported: Int,
+    val downloading: Int,
+    val toDownload: Int,
+    val pendingBudget: Int,
+    val error: Int,
+)
 
 @Dao
 interface SyncLogDao {

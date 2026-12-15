@@ -1,114 +1,181 @@
 package com.example.jellywrist.ui.screens.library
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.jellywrist.data.db.CollectionEntity
-import com.example.jellywrist.data.db.TrackEntity
+import com.example.jellywrist.data.db.TrackState
 import com.example.jellywrist.data.repo.AuthRepository
 import com.example.jellywrist.data.repo.LibraryRepository
 import com.example.jellywrist.sync.ConsentPrompt
 import com.example.jellywrist.sync.KeepOnWatchCoordinator
+import com.example.jellywrist.ui.error.ErrorMapper
+import com.example.jellywrist.ui.error.UiError
+import com.example.jellywrist.ui.nav.JellyRoutes
+import com.google.android.horologist.networks.status.NetworkRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/**
- * Collection detail ViewModel: list of tracks observed in real time.
- *
- * [collectionId] is extracted from navigation arguments (JellyNav).
- *
- * PLAN.md §8 task 10: collection detail.
- */
+@Immutable
+data class TrackRowUi(
+    val id: String,
+    val title: String,
+    val artist: String?,
+    val imageTag: String?,
+    val state: TrackState,
+    val fullIndex: Int,
+)
+
+@Immutable
+data class CollectionDetailUiState(
+    val collectionName: String = "",
+    val isLocalRandomMix: Boolean = false,
+    val heroTrackId: String? = null,
+    val heroImageTag: String? = null,
+    val pinned: Boolean = false,
+    val estimatedBytes: Long = 0L,
+    val totalTrackCount: Int = 0,
+    val readyCount: Int = 0,
+    val unsupportedCount: Int = 0,
+    val visibleTracks: List<TrackRowUi> = emptyList(),
+    val remainingTrackCount: Int = 0,
+    val consentPrompt: ConsentPrompt? = null,
+    val error: UiError? = null,
+    val isRefreshing: Boolean = false,
+    val baseUrl: String = "",
+)
+
 @HiltViewModel
-@OptIn(ExperimentalCoroutinesApi::class)
-class CollectionDetailViewModel @Inject constructor(
-    savedStateHandle: SavedStateHandle,
+class CollectionDetailViewModel internal constructor(
+    val collectionId: String,
     private val libraryRepository: LibraryRepository,
     private val authRepository: AuthRepository,
     private val keepOnWatch: KeepOnWatchCoordinator,
+    private val isNetworkConnected: () -> Boolean,
+    refreshOnInit: Boolean = true,
 ) : ViewModel() {
-    val collectionId: String =
-        savedStateHandle[com.example.jellywrist.ui.nav.JellyRoutes.ARG_COLLECTION_ID]
-            ?: error("collectionId required")
 
-    /** Observed collection for the name and cover art. */
-    val collection: StateFlow<CollectionEntity?> =
-        libraryRepository.observeCollection(collectionId)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    @Inject
+    constructor(
+        savedStateHandle: SavedStateHandle,
+        libraryRepository: LibraryRepository,
+        authRepository: AuthRepository,
+        keepOnWatch: KeepOnWatchCoordinator,
+        networkRepository: NetworkRepository,
+    ) : this(
+        collectionId = savedStateHandle[JellyRoutes.ARG_COLLECTION_ID]
+            ?: error("collectionId required"),
+        libraryRepository = libraryRepository,
+        authRepository = authRepository,
+        keepOnWatch = keepOnWatch,
+        isNetworkConnected = { networkRepository.networkStatus.value.activeNetwork != null },
+        refreshOnInit = true,
+    )
 
-    /** Tracks of the collection, sorted by sortIndex. */
-    val tracks: StateFlow<List<TrackEntity>> =
-        libraryRepository.observeTracks(collectionId)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    /**
-     * Base URL for images.
-     *
-     * `AuthRepository.currentSession()` is synchronous (Keystore read), not a Flow:
-     * we wrap it in a `MutableStateFlow` initialized at construction.
-     */
+    private val _visibleLimit = MutableStateFlow(VISIBLE_TRACKS_PAGE_SIZE)
+    private val _error = MutableStateFlow<UiError?>(null)
+    private val _isRefreshing = MutableStateFlow(false)
     private val _baseUrl = MutableStateFlow(authRepository.currentSession()?.baseUrl.orEmpty())
 
-    val baseUrl: StateFlow<String> = _baseUrl
+    val uiState: StateFlow<CollectionDetailUiState> = combine(
+        libraryRepository.observeCollection(collectionId),
+        libraryRepository.observeTracks(collectionId),
+        keepOnWatch.prompt,
+        _visibleLimit,
+        combine(_error, _isRefreshing, _baseUrl) { error, refreshing, baseUrl ->
+            Triple(error, refreshing, baseUrl)
+        },
+    ) { collection, tracks, prompt, limit, (error, refreshing, baseUrl) ->
+        val visible = tracks.take(limit).mapIndexed { index, track ->
+            TrackRowUi(
+                id = track.id,
+                title = track.title,
+                artist = track.artist,
+                imageTag = track.imageTag,
+                state = track.state,
+                fullIndex = index,
+            )
+        }
+        val heroTrack = tracks.firstOrNull { it.imageTag != null } ?: tracks.firstOrNull()
+        val computedBytes = collection?.estimatedBytes?.takeIf { it > 0L }
+            ?: tracks.sumOf { it.sizeBytes }
 
-    private val _refreshError = MutableStateFlow<String?>(null)
-
-    /** Error from the last server refresh, `null` on success — displayed by the screen. */
-    val refreshError: StateFlow<String?> = _refreshError
+        CollectionDetailUiState(
+            collectionName = collection?.name.orEmpty(),
+            isLocalRandomMix = collection?.localOnly == true,
+            heroTrackId = heroTrack?.id ?: collection?.id,
+            heroImageTag = heroTrack?.imageTag ?: collection?.imageTag,
+            pinned = collection?.pinned == true,
+            estimatedBytes = computedBytes,
+            totalTrackCount = tracks.size,
+            readyCount = tracks.count { it.state == TrackState.READY },
+            unsupportedCount = tracks.count { it.state == TrackState.UNSUPPORTED },
+            visibleTracks = visible,
+            remainingTrackCount = (tracks.size - visible.size).coerceAtLeast(0),
+            consentPrompt = prompt,
+            error = error,
+            isRefreshing = refreshing,
+            baseUrl = baseUrl,
+        )
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CollectionDetailUiState())
 
     init {
-        // Cache-first: opening a non-cached collection triggers a server fetch.
-        // PLAN.md §8 task 5: the Room cache stays intact on network failure.
-        refresh()
-    }
-
-    /** Consent the pending sync is waiting on, or `null`. Rendered as a prompt by the screen. */
-    val consentPrompt: StateFlow<ConsentPrompt?> = keepOnWatch.prompt
-
-    /**
-     * Pins/unpins the collection (PLAN.md §4.1).
-     *
-     * Pinning first refreshes the tracks (sizes needed for capacity control, REQ-008) —
-     * handled by [LibraryRepository.setPinned] — then starts a **manual** pass. It used to
-     * schedule an automatic one, which carries the REQ-007 defaults of charger plus unmetered
-     * Wi-Fi: the request simply waited, silently, until the watch was next docked, so the
-     * button appeared to do nothing. The overnight cycle keeps those constraints; a pass the
-     * user just asked for does not, and asks about battery or metered data instead.
-     */
-    fun setPinned(pinned: Boolean) {
-        viewModelScope.launch {
-            libraryRepository.setPinned(collectionId, pinned)
-            if (pinned) keepOnWatch.request()
+        if (refreshOnInit) {
+            refresh()
         }
     }
 
-    /** The user granted the pending consent. */
+    fun togglePinned() {
+        val currentlyPinned = uiState.value.pinned
+        viewModelScope.launch {
+            if (currentlyPinned) {
+                libraryRepository.setPinned(collectionId, false)
+            } else {
+                libraryRepository.setPinned(collectionId, true)
+                keepOnWatch.request()
+            }
+        }
+    }
+
     fun confirmConsent() {
         viewModelScope.launch { keepOnWatch.confirm() }
     }
 
-    /** The user refused: nothing is downloaded, the pin stays. */
     fun dismissConsent() {
         keepOnWatch.dismiss()
     }
-    /** Refreshes the tracks of this collection from the server. */
+
     fun refresh() {
         viewModelScope.launch {
             _baseUrl.value = authRepository.currentSession()?.baseUrl.orEmpty()
+            _isRefreshing.value = true
+            _error.value = null
             libraryRepository.refreshTracks(collectionId).fold(
-                onSuccess = { _refreshError.value = null },
-                onFailure = { e ->
-                    // Never fail silently: the technical cause is shown — it
-                    // is what lets a self-hoster understand (DEC/REQ-008 spirit).
-                    _refreshError.value = e.message ?: e.javaClass.simpleName
+                onSuccess = { _error.value = null },
+                onFailure = { throwable ->
+                    if (throwable is CancellationException) throw throwable
+                    _error.value = ErrorMapper.map(throwable, isNetworkConnected())
                 },
             )
+            _isRefreshing.value = false
         }
+    }
+
+    fun showMore() {
+        _visibleLimit.value += VISIBLE_TRACKS_PAGE_SIZE
+    }
+
+    companion object {
+        const val VISIBLE_TRACKS_PAGE_SIZE = 30
     }
 }

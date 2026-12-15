@@ -55,15 +55,20 @@ class KeepOnWatchCoordinator @Inject constructor(
 
     private var allowMetered = false
     private var allowLowBattery = false
+    private var pendingOnAuthorized: (suspend () -> Unit)? = null
 
     /**
      * Requests a sync now, raising a [prompt] for the first condition that needs consent.
      *
+     * When [onAuthorized] is provided, it runs once both Battery and Metered checks pass,
+     * immediately before [SyncControl.syncNow]. Dismissing any prompt leaves it unexecuted.
+     *
      * Call [confirm] to grant the pending prompt and continue, or [dismiss] to abandon.
      */
-    suspend fun request() {
+    suspend fun request(onAuthorized: (suspend () -> Unit)? = null) {
         allowMetered = false
         allowLowBattery = false
+        pendingOnAuthorized = onAuthorized
         advance()
     }
 
@@ -81,6 +86,7 @@ class KeepOnWatchCoordinator @Inject constructor(
     /** Consent refused: nothing is sent and nothing is scheduled. */
     fun dismiss() {
         _prompt.value = null
+        pendingOnAuthorized = null
     }
 
     private suspend fun advance() {
@@ -93,6 +99,9 @@ class KeepOnWatchCoordinator @Inject constructor(
             return
         }
         _prompt.value = null
+        val onAuthorized = pendingOnAuthorized
+        pendingOnAuthorized = null
+        onAuthorized?.invoke()
         SyncTrace.i("keepOnWatch requesting sync allowMetered=$allowMetered allowLowBattery=$allowLowBattery")
         syncControl.syncNow(allowMetered = allowMetered, allowLowBattery = allowLowBattery)
     }

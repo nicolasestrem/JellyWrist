@@ -11,6 +11,7 @@ import com.example.jellywrist.support.FakeTrackDao
 import com.example.jellywrist.data.auth.AuthSession
 import com.example.jellywrist.data.auth.SessionLoadResult
 import com.example.jellywrist.data.auth.TokenStore
+import com.example.jellywrist.sync.SyncControl
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
@@ -27,6 +28,7 @@ import org.jellyfin.sdk.model.ClientInfo
 import org.jellyfin.sdk.model.api.ServerDiscoveryInfo
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -45,6 +47,7 @@ class LibraryRepositoryTest {
     private lateinit var collectionDao: FakeCollectionDao
     private lateinit var trackDao: FakeTrackDao
     private lateinit var collectionTrackDao: FakeCollectionTrackDao
+    private lateinit var syncControl: RecordingSyncControl
     private lateinit var repo: LibraryRepository
 
     private val userUuid = "11111111-2222-3333-4444-555555555555"
@@ -60,6 +63,7 @@ class LibraryRepositoryTest {
         collectionDao = FakeCollectionDao()
         trackDao = FakeTrackDao()
         collectionTrackDao = FakeCollectionTrackDao(collectionDao, trackDao)
+        syncControl = RecordingSyncControl()
 
         val session = AuthSession(
             baseUrl = server.url("/").toString().trimEnd('/'),
@@ -81,6 +85,7 @@ class LibraryRepositoryTest {
             collectionDao = collectionDao,
             trackDao = trackDao,
             collectionTrackDao = collectionTrackDao,
+            syncControl = syncControl,
         )
     }
 
@@ -277,6 +282,96 @@ class LibraryRepositoryTest {
         assertEquals("no request is sent for a local-only collection", 0, server.requestCount)
     }
 
+    // ── Random mix ──────────────────────────────────────────────────────
+
+    @Test
+    fun `random mix constants enforce 200 track cap and expected presets`() {
+        assertEquals(200, LibraryRepository.RANDOM_MAX_COUNT)
+        assertEquals(listOf(50, 100, 150, 200), LibraryRepository.RANDOM_PRESETS)
+    }
+
+    @Test
+    fun `syncRandomSongs clamps requested count above 200 to 200`() = runTest {
+        var recordedLimit: String? = null
+        val itemsJson = (1..200).joinToString(",") { i ->
+            audioJson(uuidOf(i), "Random $i", codec = "flac", size = 100L, ticks = 10_000_000L)
+        }
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                recordedLimit = request.requestUrl?.queryParameter("limit")
+                return jsonResponse("""{"Items":[$itemsJson],"TotalRecordCount":200,"StartIndex":0}""")
+            }
+        }
+
+        val result = repo.syncRandomSongs(500)
+
+        assertTrue(result.exceptionOrNull()?.toString().orEmpty(), result.isSuccess)
+        assertEquals(200, result.getOrNull())
+        assertEquals("200", recordedLimit)
+        val collection = collectionDao.rows[LibraryRepository.RANDOM_COLLECTION_ID]!!
+        assertTrue(collection.pinned)
+        assertTrue(collection.localOnly)
+        assertTrue(collection.trackCount <= LibraryRepository.RANDOM_MAX_COUNT)
+        assertEquals(200, collection.trackCount)
+    }
+
+    @Test
+    fun `syncRandomSongs returns 0 without creating or pinning collection when server has no tracks`() = runTest {
+        server.dispatcher = pageDispatcher(itemsJson = "[]")
+
+        val result = repo.syncRandomSongs(100)
+
+        assertEquals(Result.success(0), result)
+        assertNull(collectionDao.rows[LibraryRepository.RANDOM_COLLECTION_ID])
+        assertTrue(collectionTrackDao.trackIds(LibraryRepository.RANDOM_COLLECTION_ID).isEmpty())
+    }
+
+    @Test
+    fun `removeRandomMix clears local mix and schedules sync without disturbing shared playlist tracks`() = runTest {
+        collectionDao.upsertAll(
+            listOf(
+                CollectionEntity(
+                    id = collUuid,
+                    type = CollectionType.PLAYLIST,
+                    name = "Selected Playlist",
+                    pinned = true,
+                    localOnly = false,
+                    trackCount = 1,
+                ),
+                CollectionEntity(
+                    id = LibraryRepository.RANDOM_COLLECTION_ID,
+                    type = CollectionType.PLAYLIST,
+                    name = "Random mix (2)",
+                    pinned = true,
+                    localOnly = true,
+                    trackCount = 2,
+                ),
+            ),
+        )
+        trackDao.upsertAll(
+            listOf(
+                TrackEntity(id = trackUuid1, title = "Shared Track", state = TrackState.READY, sizeBytes = 100L),
+                TrackEntity(id = trackUuid2, title = "Random Only", state = TrackState.READY, sizeBytes = 100L),
+            ),
+        )
+        collectionTrackDao.insertAll(
+            listOf(
+                com.example.jellywrist.data.db.CollectionTrackEntity(collUuid, trackUuid1, 0),
+                com.example.jellywrist.data.db.CollectionTrackEntity(LibraryRepository.RANDOM_COLLECTION_ID, trackUuid1, 0),
+                com.example.jellywrist.data.db.CollectionTrackEntity(LibraryRepository.RANDOM_COLLECTION_ID, trackUuid2, 1),
+            ),
+        )
+
+        repo.removeRandomMix()
+
+        assertNull(collectionDao.rows[LibraryRepository.RANDOM_COLLECTION_ID])
+        assertTrue(collectionTrackDao.trackIds(LibraryRepository.RANDOM_COLLECTION_ID).isEmpty())
+        assertEquals(1, syncControl.automaticOneShotCalls)
+        assertTrue(collectionDao.rows[collUuid]?.pinned == true)
+        assertEquals(listOf(trackUuid1), collectionTrackDao.trackIds(collUuid))
+        assertEquals(listOf(trackUuid2), collectionTrackDao.orphanTrackIds())
+    }
+
     // ── Helpers ────────────────────────────────────────────────────────
 
     private suspend fun pinnedAlbum() {
@@ -371,5 +466,15 @@ class LibraryRepositoryTest {
             httpClientOptions = HttpClientOptions(),
             socketConnectionFactory = factory,
         )
+    }
+
+    private class RecordingSyncControl : SyncControl {
+        var automaticOneShotCalls = 0
+
+        override suspend fun syncNow(allowMetered: Boolean, allowLowBattery: Boolean) = Unit
+
+        override suspend fun scheduleAutomaticOneShot() {
+            automaticOneShotCalls++
+        }
     }
 }

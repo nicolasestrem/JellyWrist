@@ -1,5 +1,6 @@
 package com.example.jellywrist.playback
 
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import androidx.media3.common.AudioAttributes
@@ -19,6 +20,8 @@ import com.google.android.horologist.audio.OutputSwitcher
 import com.google.android.horologist.audio.SystemAudioRepository
 import com.example.jellywrist.data.db.TrackDao
 import com.example.jellywrist.data.repo.AuthRepository
+import com.example.jellywrist.ui.MainActivity
+import com.example.jellywrist.ui.nav.JellyRoutes
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -96,8 +99,17 @@ class JellyPlaybackService : MediaSessionService() {
             )
             .build()
 
+        val sessionActivityIntent = PendingIntent.getActivity(
+            this,
+            SESSION_ACTIVITY_REQUEST_CODE,
+            Intent(this, MainActivity::class.java)
+                .putExtra(MainActivity.EXTRA_DESTINATION, JellyRoutes.PLAYER),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
         val guarded = SpeakerGuardPlayer(applicationContext, exoPlayer, audioRepository)
-        mediaSession = MediaSession.Builder(this, guarded).build()
+        mediaSession = MediaSession.Builder(this, guarded)
+            .setSessionActivity(sessionActivityIntent)
+            .build()
 
         restoreQueue(guarded)
         persistPeriodically(guarded)
@@ -187,6 +199,7 @@ class JellyPlaybackService : MediaSessionService() {
 
     private companion object {
         const val PERSIST_INTERVAL_MS = 5_000L
+        const val SESSION_ACTIVITY_REQUEST_CODE = 101
     }
 }
 

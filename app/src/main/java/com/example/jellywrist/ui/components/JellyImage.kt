@@ -1,32 +1,27 @@
 package com.example.jellywrist.ui.components
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.example.jellywrist.R
+import com.example.jellywrist.data.jellyfin.JellyfinUrls
 
 /**
  * Jellyfin artwork image: loads from the server via Coil, falls back to a local icon.
  *
- * Builds the primary image URL via [com.example.jellywrist.data.jellyfin.JellyfinUrls]
- * (endpoint `/Items/{id}/Images/Primary` with a cache tag and a size suited to the watch).
- *
- * [fallback] is shown when [imageTag] is absent, the URL is empty, or a network error occurs.
- * Defaults to the app's bundled music icon.
- *
- * PLAN.md §8 task 10: reusable component for album/artist/track artwork.
- *
- * @param itemId Jellyfin identifier of the item (album, artist, playlist).
- * @param baseUrl Base URL of the Jellyfin server (authenticated by the Coil interceptor).
- * @param imageTag Jellyfin image tag — cache variation key (avoids serving stale
- *                artwork after a change).
- * @param fallback Replacement painter (local icon).
+ * Computes exact pixel size via [LocalDensity] and caches the [ImageRequest] across
+ * recompositions via `remember(data, sizePx, crossfade)`. [crossfade] defaults to `false`
+ * to keep scrolling rows crisp and jank-free (set `true` for hero artwork).
  */
 @Composable
 fun JellyImage(
@@ -34,28 +29,42 @@ fun JellyImage(
     baseUrl: String,
     imageTag: String?,
     modifier: Modifier = Modifier,
+    sizeDp: Dp = 40.dp,
+    crossfade: Boolean = false,
     contentScale: ContentScale = ContentScale.Crop,
     fallback: Painter = painterResource(R.drawable.ic_music_note),
 ) {
-    val data = if (imageTag != null) {
-        com.example.jellywrist.data.jellyfin.JellyfinUrls.primaryImage(
-            baseUrl = baseUrl,
-            itemId = itemId,
-            tag = imageTag,
-        )
-    } else {
-        null
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val sizePx = with(density) { sizeDp.roundToPx().coerceAtLeast(1) }
+
+    val data = remember(baseUrl, itemId, imageTag, sizePx) {
+        if (imageTag != null && baseUrl.isNotBlank()) {
+            JellyfinUrls.primaryImage(
+                baseUrl = baseUrl,
+                itemId = itemId,
+                tag = imageTag,
+                fillWidth = sizePx.coerceAtLeast(200),
+            )
+        } else {
+            null
+        }
     }
 
-    AsyncImage(
-        model = if (data != null) {
-            ImageRequest.Builder(LocalContext.current)
+    val request = remember(context, data, sizePx, crossfade) {
+        if (data != null) {
+            ImageRequest.Builder(context)
                 .data(data)
-                .crossfade(true)
+                .size(sizePx)
+                .crossfade(crossfade)
                 .build()
         } else {
             null
-        },
+        }
+    }
+
+    AsyncImage(
+        model = request,
         contentDescription = null,
         modifier = modifier,
         contentScale = contentScale,

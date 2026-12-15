@@ -29,45 +29,69 @@
     <string name="onboarding_error_server_unreachable">Serveur injoignable.</string>
     <string name="onboarding_error_enter_address">Saisissez une adresse.</string>
 
-    <!-- Réglages (settings) -->
-    <string name="settings_section_storage">Stockage</string>
-    <string name="settings_section_sync">Synchronisation</string>
-    <string name="settings_section_log">Journal de sync</string>
-    <string name="settings_section_account">Compte</string>
-    <string name="settings_charging_only">En charge uniquement</string>
-    <string name="settings_unmetered_only">Wi-Fi non mesuré</string>
-    <string name="settings_periodicity">Périodicité : %1$dh</string>
-    <string name="settings_sign_out">Déconnexion</string>
-    <string name="settings_available">Disponible : %1$s</string>
-    <string name="settings_decrease_quota">Diminuer le quota</string>
-    <string name="settings_increase_quota">Augmenter le quota</string>
-    <string name="settings_decrease_periodicity">Diminuer la fréquence de synchronisation</string>
-    <string name="settings_increase_periodicity">Augmenter la fréquence de synchronisation</string>
+    <!-- Erreurs classifiées -->
+    <string name="error_auth_expired">Session expirée. Reconnectez-vous.</string>
+    <string name="error_not_found">Introuvable sur le serveur.</string>
+    <string name="error_server">Erreur serveur. Réessayez plus tard.</string>
+    <string name="error_http">La requête serveur a échoué.</string>
+    <string name="error_untrusted_cert">Certificat serveur non approuvé.</string>
+    <string name="error_offline">La montre est hors ligne.</string>
+    <string name="error_unreachable">Serveur inaccessible.</string>
+    <string name="error_unexpected">Une erreur est survenue.</string>
+    <string name="error_retry">Réessayer</string>
+    <string name="error_sign_in_again">Réglages</string>
 
+    <!-- Mix aléatoire & statuts -->
+    <string name="random_mix_title">Mix aléatoire</string>
+    <plurals name="random_mix_tracks_badge">
+        <item quantity="one">%1$d titre</item>
+        <item quantity="many">%1$d titres</item>
+        <item quantity="other">%1$d titres</item>
+    </plurals>
+    <string name="random_mix_off">Désactivé</string>
+    <string name="random_mix_not_synced">Non synchronisé</string>
+    <string name="random_mix_pick_label">Limite de titres</string>
+    <string name="random_mix_sync">Synchroniser</string>
+    <string name="random_mix_reshuffle">Nouveau tirage</string>
+    <string name="random_mix_play">Lire le mix</string>
+    <string name="random_mix_remove">Supprimer le mix</string>
+    <string name="random_mix_view_all">Voir tous les titres</string>
+    <string name="random_mix_empty_server">Aucun titre trouvé sur le serveur</string>
+    <plurals name="random_mix_ready_count">
+        <item quantity="one">%1$d prêt</item>
+        <item quantity="many">%1$d prêts</item>
+        <item quantity="other">%1$d prêts</item>
+    </plurals>
 
-    <!-- Téléchargements (download) -->
-    <string name="download_notification_channel">Téléchargements</string>
+    <plurals name="status_ready_fraction">
+        <item quantity="one">%1$d/%2$d prêt</item>
+        <item quantity="many">%1$d/%2$d prêts</item>
+        <item quantity="other">%1$d/%2$d prêts</item>
+    </plurals>
+    <string name="status_downloading_fraction">Téléch. %1$d/%2$d</string>
+    <string name="status_waiting_wifi">En attente du Wi-Fi</string>
+    <string name="status_waiting_charger">En attente du chargeur</string>
+    <string name="status_waiting_space">Espace insuffisant</string>
+    <plurals name="status_errors_count">
+        <item quantity="one">%1$d erreur</item>
+        <item quantity="many">%1$d erreurs</item>
+        <item quantity="other">%1$d erreurs</item>
+    </plurals>
+    <string name="status_synced">Synchronisé</string>
+    <string name="status_sync_failed">Échec de sync</string>
 
-    <!-- Écran Téléchargements -->
-    <string name="downloads_section_pending">En attente (%1$d)</string>
-    <string name="downloads_section_downloading">Téléchargements (%1$d)</string>
-    <string name="downloads_section_ready">Prêts (%1$d)</string>
-    <string name="downloads_section_errors">Erreurs (%1$d)</string>
-    <string name="downloads_empty">Aucun téléchargement</string>
-    <string name="downloads_remove_track">Supprimer la piste téléchargée</string>
-    <string name="downloads_sync_button">Synchroniser</string>
-    <string name="downloads_syncing">Synchronisation…</string>
-    <string name="downloads_queued">Synchronisation en attente</string>
-    <string name="downloads_paused">En pause — reprendra</string>
-    <string name="downloads_unplayable">Non lisible</string>
-    <string name="downloads_budget_label">Budget</string>
-    <string name="collection_detail_refresh_error">Rafraîchissement impossible : %1$s</string>
-    <string name="downloads_storage_total">sur %1$s</string>
-    <string name="downloads_metered_warning">Pas de Wi-Fi : la synchronisation passera par le réseau facturé (proxy Bluetooth) et sera lente. Continuer ?</string>
-    <string name="downloads_metered_confirm">Continuer quand même</string>
-    <string name="downloads_metered_cancel">Annuler</string>
+    <!-- Accueil (Hub) -->
+    <string name="hub_player_title">Lecteur audio</string>
+    <string name="hub_player_subtitle">Appuyer pour ouvrir</string>
+    <string name="hub_on_your_watch">Sur la montre</string>
+    <string name="hub_get_started_title">Aucune musique</string>
+    <string name="hub_get_started_hint">Épinglez une playlist ou créez un mix.</string>
+    <string name="hub_browse_playlists">Parcourir</string>
+    <string name="hub_browse_library">Bibliothèque</string>
+    <string name="hub_random_mix">Mix aléatoire</string>
+    <string name="hub_storage_sync">Sync et stockage</string>
 
-    <!-- Bibliothèque (library) -->
+    <!-- Bibliothèque (Browse) -->
     <string name="library_empty">Aucun élément</string>
     <string name="library_tab_playlists">Playlists</string>
     <string name="library_tab_albums">Albums</string>
@@ -77,29 +101,11 @@
         <item quantity="many">%1$d pistes</item>
         <item quantity="other">%1$d pistes</item>
     </plurals>
-    <string name="library_tab_songs">Titres</string>
-    <string name="library_random_sync_label">Sync titres aléatoires :</string>
-    <plurals name="library_random_sync_done">
-        <item quantity="one">%1$d titre enfilé — voir Téléchargements</item>
-        <item quantity="many">%1$d titres enfilés — voir Téléchargements</item>
-        <item quantity="other">%1$d titres enfilés — voir Téléchargements</item>
+    <plurals name="show_more_remaining">
+        <item quantity="one">Afficher plus (%1$d restant)</item>
+        <item quantity="many">Afficher plus (%1$d restants)</item>
+        <item quantity="other">Afficher plus (%1$d restants)</item>
     </plurals>
-    <string name="library_nav_downloads">Télécharg.</string>
-    <string name="downloads_battery_warning">Batterie faible — lancer quand meme ?</string>
-    <string name="downloads_battery_confirm">Lancer</string>
-    <string name="library_nav_settings">Réglages</string>
-
-    <!-- Lecteur (player) -->
-    <string name="player_empty">Aucune lecture en cours.\nChoisissez une collection dans la bibliothèque.</string>
-    <string name="player_unknown_title">Titre inconnu</string>
-    <string name="player_previous">Piste précédente</string>
-    <string name="player_play">Lire</string>
-    <string name="player_pause">Mettre en pause</string>
-    <string name="player_next">Piste suivante</string>
-    <string name="player_shuffle">Lecture aléatoire</string>
-    <string name="player_repeat">Répéter la liste</string>
-    <string name="player_repeat_one">Répéter la piste</string>
-
 
     <!-- Détail collection -->
     <string name="collection_detail_empty">Aucune piste</string>
@@ -108,9 +114,78 @@
         <item quantity="many">%1$s · %2$d pistes</item>
         <item quantity="other">%1$s · %2$d pistes</item>
     </plurals>
-    <string name="collection_detail_pin_toggle">Synchroniser sur la montre</string>
+    <string name="collection_detail_keep">Garder sur la montre</string>
+    <string name="collection_detail_remove">Retirer de la montre</string>
+    <string name="collection_detail_play">Lire</string>
+    <plurals name="collection_detail_unsupported_notice">
+        <item quantity="one">%1$d piste non lisible sur cette montre</item>
+        <item quantity="many">%1$d pistes non lisibles sur cette montre</item>
+        <item quantity="other">%1$d pistes non lisibles sur cette montre</item>
+    </plurals>
 
-    <!-- Unités de taille (localisées — évitaient de fuir en « Go/Mo » dans la build EN) -->
+    <!-- Lecteur (player) -->
+    <string name="player_empty">Aucune lecture en cours.\nChoisissez une collection ou lancez un mix.</string>
+    <string name="player_unknown_title">Titre inconnu</string>
+    <string name="player_previous">Piste précédente</string>
+    <string name="player_play">Lire</string>
+    <string name="player_pause">Mettre en pause</string>
+    <string name="player_next">Piste suivante</string>
+    <string name="player_shuffle">Lecture aléatoire</string>
+    <string name="player_repeat">Répéter la liste</string>
+    <string name="player_repeat_one">Répéter la piste</string>
+    <string name="player_open_browse">Bibliothèque</string>
+    <string name="player_open_random_mix">Mix aléatoire</string>
+
+    <!-- Synchronisation & téléchargements -->
+    <string name="download_notification_channel">Téléchargements</string>
+    <string name="downloads_empty">Aucun téléchargement en attente</string>
+    <string name="downloads_sync_button">Synchroniser</string>
+    <string name="downloads_syncing">Synchronisation…</string>
+    <string name="downloads_queued">Synchronisation en attente</string>
+    <string name="downloads_paused">En pause — reprendra</string>
+    <string name="downloads_storage_total">sur %1$s</string>
+    <string name="downloads_metered_warning">Pas de Wi-Fi : la synchronisation passera par le réseau facturé (proxy Bluetooth) et sera lente. Continuer ?</string>
+    <string name="downloads_metered_confirm">Continuer quand même</string>
+    <string name="downloads_battery_warning">Batterie faible — lancer quand même ?</string>
+    <string name="downloads_battery_confirm">Lancer</string>
+
+    <string name="sync_section_downloading">En cours / En file (%1$d)</string>
+    <plurals name="sync_more_queued">
+        <item quantity="one">+%1$d autre en file</item>
+        <item quantity="many">+%1$d autres en file</item>
+        <item quantity="other">+%1$d autres en file</item>
+    </plurals>
+    <string name="sync_section_waiting_space">Espace insuffisant (%1$d)</string>
+    <string name="sync_adjust_quota">Ajuster le quota</string>
+    <string name="sync_section_errors">Erreurs (%1$d)</string>
+    <string name="sync_view_log">Voir le journal</string>
+
+    <!-- Réglages (settings) -->
+    <string name="library_nav_settings">Réglages</string>
+    <string name="settings_section_storage">Stockage</string>
+    <string name="settings_section_log">Journal de sync</string>
+    <string name="settings_charging_only">En charge uniquement</string>
+    <string name="settings_unmetered_only">Wi-Fi non mesuré</string>
+    <string name="settings_periodicity">Sync toutes les %1$dh</string>
+    <string name="settings_sign_out">Déconnexion</string>
+    <string name="settings_sign_out_confirm_title">Se déconnecter ?</string>
+    <string name="settings_sign_out_confirm_body">Supprime votre session et toute la musique téléchargée de la montre.</string>
+    <string name="settings_available">Libre sur montre : %1$s</string>
+    <string name="settings_used_label">Utilisé</string>
+    <string name="settings_decrease_quota">Diminuer le quota</string>
+    <string name="settings_increase_quota">Augmenter le quota</string>
+    <string name="settings_over_quota_warning">L’espace utilisé dépasse le quota. Les pistes existantes restent sur la montre, mais les nouveaux téléchargements sont en pause jusqu’à libération d’espace ou hausse du quota.</string>
+    <string name="settings_log_empty">Aucune synchronisation récente</string>
+    <string name="settings_log_outcome_success">Terminée</string>
+    <string name="settings_log_outcome_partial">Partielle</string>
+    <string name="settings_log_outcome_failed">Échouée</string>
+    <plurals name="settings_log_deferred">
+        <item quantity="one">%1$d différée</item>
+        <item quantity="many">%1$d différées</item>
+        <item quantity="other">%1$d différées</item>
+    </plurals>
+
+    <!-- Unités de taille -->
     <string name="unit_bytes_gb">Go</string>
     <string name="unit_bytes_mb">Mo</string>
     <string name="unit_bytes_kb">Ko</string>

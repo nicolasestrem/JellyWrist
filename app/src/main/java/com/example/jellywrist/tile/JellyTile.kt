@@ -12,6 +12,8 @@ import androidx.wear.tiles.TileBuilders
 import androidx.wear.tiles.TileService
 import com.example.jellywrist.R
 import com.example.jellywrist.data.db.CollectionDao
+import com.example.jellywrist.ui.MainActivity
+import com.example.jellywrist.ui.nav.JellyRoutes
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
 import dagger.hilt.android.AndroidEntryPoint
@@ -94,6 +96,12 @@ class JellyTile : TileService() {
                         ActionBuilders.AndroidActivity.Builder()
                             .setPackageName(packageName)
                             .setClassName(MAIN_ACTIVITY)
+                            .addKeyToExtraMapping(
+                                MainActivity.EXTRA_DESTINATION,
+                                ActionBuilders.AndroidStringExtra.Builder()
+                                    .setValue(JellyRoutes.PLAYER)
+                                    .build(),
+                            )
                             .build(),
                     )
                     .build(),

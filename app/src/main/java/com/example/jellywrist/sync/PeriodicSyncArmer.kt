@@ -1,5 +1,8 @@
 package com.example.jellywrist.sync
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+
 /**
  * Port for arming the periodic sync — same rationale as
  * [com.example.jellywrist.data.reset.ServerDataReset]: [SyncScheduler] needs WorkManager and
@@ -28,4 +31,7 @@ interface SyncControl {
 
     /** Stable wire blocker, or `null` when no user action is required. */
     fun currentSyncBlocker(): String? = null
+
+    /** Reactive stream of the active sync blocker, or `null` when none is active. */
+    fun observeSyncBlocker(): Flow<String?> = emptyFlow()
 }
