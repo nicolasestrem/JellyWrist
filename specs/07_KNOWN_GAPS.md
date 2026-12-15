@@ -118,9 +118,7 @@
 - Why it matters: The watch downloads and stores tracks the user no longer asked for, and the
   queued sync is indistinguishable from a wanted one.
 - Work blocked: Nothing.
-- Resolution needed: Prevent scheduling a sync when the refresh fails.
-- Owner: nicolasestrem
-- Status: OPEN
+- Status: RESOLVED in `43e57db` — failed and empty draws do not schedule sync; coordinator and ViewModel regression tests pass.
 
 ### GAP-019 — `NowPlayingPill` icon has a misleading accessibility description
 - Type: accessibility defect
@@ -129,9 +127,9 @@
 - Evidence/sources: Review pass 2026-12-15 @ head `c2ab7eb` [REVIEW].
 - Why it matters: Small fix, but user-facing accessibility on a pervasive control.
 - Work blocked: Nothing.
-- Resolution needed: Label the navigation action accurately; treat the icon as decorative if appropriate.
+- Resolution: The button announces its navigation action and the icon is decorative; two instrumented tests passed on a physical watch.
 - Owner: nicolasestrem
-- Status: OPEN
+- Status: RESOLVED in `43e57db`.
 
 ### GAP-020 — Pin runs before the consent check (pre-existing; conflicts DEC-017)
 - Type: conformance defect (pre-existing)

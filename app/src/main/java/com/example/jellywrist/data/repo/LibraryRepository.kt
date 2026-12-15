@@ -407,7 +407,7 @@ class LibraryRepository @Inject constructor(
 
     companion object {
         /** Stable identifier of the "random songs" local collection. */
-        const val RANDOM_COLLECTION_ID = "local-random-songs"
+        const val RANDOM_COLLECTION_ID = com.example.jellywrist.wire.WireLocalCollectionIds.LOCAL_RANDOM_MIX
 
         /**
          * Aliases of [SyncSettings]'s bounds, so the draw clamp and the persisted

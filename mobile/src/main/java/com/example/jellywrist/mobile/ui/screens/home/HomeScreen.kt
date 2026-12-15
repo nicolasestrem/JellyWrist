@@ -161,10 +161,17 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text(collection.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            // Watch-local collections carry a fixed English placeholder name
+                            // on the wire; match on the id and show the phone's localized
+                            // label, exactly as the watch UI does for the same rows.
+                            val displayName = pinnedCollectionNameRes(collection.id)
+                                ?.let { stringResource(it) } ?: collection.name
+                            Text(displayName, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("${collection.trackCount}", style = MaterialTheme.typography.bodySmall)
                         }
                         IconButton(
+                            // The wire name is forwarded untouched: the watch ignores it
+                            // when unpinning (it deletes by id).
                             onClick = { viewModel.unpin(collection.id, collection.type, collection.name) },
                             enabled = collection.id !in pendingIds,
                         ) {

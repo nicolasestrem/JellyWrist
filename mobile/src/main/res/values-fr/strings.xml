@@ -27,6 +27,7 @@
     <string name="browse_library">Parcourir la bibliothèque</string>
     <string name="pinned_collections">Collections épinglées</string>
     <string name="no_pinned_collections">Aucune collection épinglée.</string>
+    <string name="random_mix_title">Mix aléatoire</string>
     <string name="sign_out">Se déconnecter</string>
     <string name="playlists">Playlists</string>
     <string name="albums">Albums</string>

@@ -50,6 +50,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the draw clamp and the persisted-preference clamp cannot drift.
 
 ### Fixed
+- Localize the watch random mix label in the phone companion without changing wire payloads.
 - **Atomic random-mix removal**: `LibraryRepository.removeRandomMix()` now deletes the collection with a single `DELETE` and relies on the verified `ON DELETE CASCADE` foreign key from `collection_tracks` to `collections` (Entities.kt) to clear its links in the same statement, instead of two separate DAO calls with a window where pinned links could dangle or re-feed the sync engine.
 - Skip manual sync when a random draw fails, remove the mix atomically, and label the Now Playing shortcut as navigation for screen readers.
 - Remove a workflow comment that caused the public-hygiene check to fail.
