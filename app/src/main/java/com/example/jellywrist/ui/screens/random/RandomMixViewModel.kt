@@ -164,17 +164,30 @@ class RandomMixViewModel internal constructor(
         }
     }
 
-    private suspend fun performSyncRandomSongs(targetCount: Int) {
+    /**
+     * The authorized work behind "Sync mix": draw [targetCount] tracks into Room, then report
+     * whether a sync must follow.
+     *
+     * Returns `false` — scheduling nothing — when the draw failed (the classified error is
+     * surfaced through [RandomMixUiState.error]) or when the server returned no tracks (an
+     * empty result is not an error: [RandomMixUiState.emptyServerResult] explains it and the
+     * repository guard leaves any previous mix untouched), because in both cases nothing was
+     * drawn for the sync to download. Only a draw that kept tracks returns `true` and lets
+     * [KeepOnWatchCoordinator] request [com.example.jellywrist.sync.SyncControl.syncNow].
+     */
+    private suspend fun performSyncRandomSongs(targetCount: Int): Boolean {
         _isSyncingMix.value = true
         try {
-            libraryRepository.syncRandomSongs(targetCount).fold(
+            return libraryRepository.syncRandomSongs(targetCount).fold(
                 onSuccess = { picked ->
                     _emptyServerResult.value = (picked == 0)
                     _error.value = null
+                    picked > 0
                 },
                 onFailure = { throwable ->
                     if (throwable is CancellationException) throw throwable
                     _error.value = ErrorMapper.map(throwable, isNetworkConnected())
+                    false
                 },
             )
         } finally {

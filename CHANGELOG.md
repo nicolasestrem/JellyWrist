@@ -45,8 +45,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `hilt = 2.60.1`, and `coil = 3.6.3` while preserving `compileSdk = 37`.
 - **EN/FR localization parity**: updated English and French string resources (`values/strings.xml`,
   `values-fr/strings.xml`) for all redesigned screens, status labels, and classified errors.
+- **Single source for random-mix bounds**: `LibraryRepository.RANDOM_MIN_COUNT` / `RANDOM_DEFAULT_COUNT` /
+  `RANDOM_MAX_COUNT` now alias `SyncSettings.MIN/DEFAULT/MAX_RANDOM_MIX_COUNT` (public names kept), so
+  the draw clamp and the persisted-preference clamp cannot drift.
 
 ### Fixed
+- **Atomic random-mix removal**: `LibraryRepository.removeRandomMix()` now deletes the collection with a single `DELETE` and relies on the verified `ON DELETE CASCADE` foreign key from `collection_tracks` to `collections` (Entities.kt) to clear its links in the same statement, instead of two separate DAO calls with a window where pinned links could dangle or re-feed the sync engine.
+- Skip manual sync when a random draw fails, remove the mix atomically, and label the Now Playing shortcut as navigation for screen readers.
+- Remove a workflow comment that caused the public-hygiene check to fail.
 - **Download-tick disk I/O & jank**: `SyncViewModel` no longer calls `StatFs` (`availableBytes()`)
   or remaps unbounded track lists on Media3 progress ticks; disk metrics refresh only on init,
   stored-byte changes, or terminal sync state transitions.
@@ -58,6 +64,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `SimpleDateFormat`; `ScreenScaffold` `contentPadding` prevents `TimeText` and bezel overlaps.
 
 ### Removed
+- **Production test-only constructor**: dropped `LibraryRepository`'s secondary constructor and its
+  private `NoOpSyncControl`; JVM tests now pass an explicit `SyncControl` double (`support/FakeSyncControl`
+  or their own recording double).
 - **Obsolete screens and controls**: removed `LibraryScreen`, `LibraryViewModel`, `DownloadsScreen`,
   `DownloadsViewModel`, `SectionHeader`, `Progress` (`GradientProgressRing`), the flat Songs
   tab/list dump, the `500`-track random-song preset, and unused legacy string resources.

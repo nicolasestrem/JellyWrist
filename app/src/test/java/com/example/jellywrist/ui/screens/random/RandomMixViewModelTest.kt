@@ -175,7 +175,7 @@ class RandomMixViewModelTest {
     }
 
     @Test
-    fun `zero tracks from server sets emptyServerResult without pinning`() = runTest {
+    fun `zero tracks from server sets emptyServerResult without pinning or scheduling a sync`() = runTest {
         server.dispatcher = tracksDispatcher(count = 0)
         val vm = createViewModel()
 
@@ -186,7 +186,35 @@ class RandomMixViewModelTest {
             val result = awaitMatching { it.emptyServerResult && !it.isSyncingMix }
             assertTrue(result.emptyServerResult)
             assertFalse(result.hasActiveMix)
+            assertNull(result.error)
             assertNull(collectionDao.rows[LibraryRepository.RANDOM_COLLECTION_ID])
+            assertEquals("an empty draw schedules nothing", emptyList<Pair<Boolean, Boolean>>(), syncControl.syncNowCalls)
+
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a failed draw does not schedule sync and a retry after it does`() = runTest {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest) = MockResponse().setResponseCode(503)
+        }
+        val vm = createViewModel()
+
+        vm.uiState.test {
+            awaitMatching { it.selectedCount == 100 }
+
+            vm.syncMix()
+            val failed = awaitMatching { it.error != null && !it.isSyncingMix }
+            assertEquals(UiError.ServerError, failed.error)
+            assertEquals("a failed draw must not schedule a sync", emptyList<Pair<Boolean, Boolean>>(), syncControl.syncNowCalls)
+
+            // Retry once the server answers again: the draw succeeds and the sync goes out.
+            server.dispatcher = tracksDispatcher(count = 3)
+            vm.syncMix()
+            val retried = awaitMatching { it.error == null && it.hasActiveMix && !it.isSyncingMix }
+            assertEquals(3, retried.activeTrackCount)
+            assertEquals(listOf(false to false), syncControl.syncNowCalls)
 
             cancelAndIgnoreRemainingEvents()
         }

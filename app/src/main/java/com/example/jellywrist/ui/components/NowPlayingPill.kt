@@ -13,6 +13,8 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.ButtonDefaults
@@ -26,6 +28,10 @@ import com.example.jellywrist.R
 /**
  * Compact (`<= 48.dp`) clickable pill displayed at the top of drilldown screens when a playback
  * queue is active, bringing the user to the full-screen Player in 1 tap.
+ *
+ * Accessibility: the control navigates to the Player, so its semantics carry the localized
+ * open-player label (GAP-019). The leading glyph only visualises playback state and stays
+ * decorative — it must not advertise Play/Pause.
  */
 @Composable
 fun NowPlayingPill(
@@ -37,12 +43,14 @@ fun NowPlayingPill(
 ) {
     val displayTitle = title?.takeIf { it.isNotBlank() }
         ?: stringResource(R.string.player_unknown_title)
+    val openPlayerDescription = stringResource(R.string.hub_player_subtitle)
 
     FilledTonalButton(
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
-            .height(44.dp),
+            .height(44.dp)
+            .semantics { contentDescription = openPlayerDescription },
         colors = ButtonDefaults.filledTonalButtonColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             contentColor = MaterialTheme.colorScheme.onSurface,
@@ -52,9 +60,7 @@ fun NowPlayingPill(
     ) {
         Icon(
             imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-            contentDescription = stringResource(
-                if (isPlaying) R.string.player_pause else R.string.player_play,
-            ),
+            contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(18.dp),
         )

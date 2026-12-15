@@ -9,6 +9,7 @@ import com.example.jellywrist.data.db.TrackDao
 import com.example.jellywrist.data.db.TrackEntity
 import com.example.jellywrist.data.db.TrackState
 import com.example.jellywrist.data.jellyfin.JellyfinBackend
+import com.example.jellywrist.data.settings.SyncSettings
 import com.example.jellywrist.sync.SyncControl
 import com.example.jellywrist.util.SyncTrace
 import kotlinx.coroutines.CancellationException
@@ -55,22 +56,6 @@ class LibraryRepository @Inject constructor(
     private val collectionTrackDao: CollectionTrackDao,
     private val syncControl: SyncControl,
 ) {
-    /** Secondary constructor for JVM tests that do not exercise [removeRandomMix] scheduling. */
-    constructor(
-        authRepository: AuthRepository,
-        backend: JellyfinBackend,
-        collectionDao: CollectionDao,
-        trackDao: TrackDao,
-        collectionTrackDao: CollectionTrackDao,
-    ) : this(
-        authRepository = authRepository,
-        backend = backend,
-        collectionDao = collectionDao,
-        trackDao = trackDao,
-        collectionTrackDao = collectionTrackDao,
-        syncControl = NoOpSyncControl,
-    )
-
     /** Collections of a given type, sorted by sort name then name. */
     fun observeCollections(type: CollectionType): Flow<List<CollectionEntity>> =
         collectionDao.observeByType(type)
@@ -174,9 +159,13 @@ class LibraryRepository @Inject constructor(
     /**
      * Removes the local random-mix collection and triggers an automatic sync pass so orphaned
      * tracks are purged without affecting tracks shared with pinned playlists.
+     *
+     * One statement by design: [CollectionTrackEntity]'s foreign key on [CollectionEntity]
+     * is `ON DELETE CASCADE` (Entities.kt), so the single `DELETE` below removes the
+     * collection **and its links atomically** — no window where the links are gone while
+     * the pinned collection still feeds the sync engine (or the reverse).
      */
     suspend fun removeRandomMix() {
-        collectionTrackDao.deleteForCollection(RANDOM_COLLECTION_ID)
         collectionDao.delete(RANDOM_COLLECTION_ID)
         syncControl.scheduleAutomaticOneShot()
         SyncTrace.i("removeRandomMix cleared $RANDOM_COLLECTION_ID")
@@ -416,19 +405,17 @@ class LibraryRepository @Inject constructor(
         )
     }
 
-    private object NoOpSyncControl : SyncControl {
-        override suspend fun syncNow(allowMetered: Boolean, allowLowBattery: Boolean) = Unit
-
-        override suspend fun scheduleAutomaticOneShot() = Unit
-    }
-
     companion object {
         /** Stable identifier of the "random songs" local collection. */
         const val RANDOM_COLLECTION_ID = "local-random-songs"
 
-        const val RANDOM_MIN_COUNT = 1
-        const val RANDOM_DEFAULT_COUNT = 100
-        const val RANDOM_MAX_COUNT = 200
+        /**
+         * Aliases of [SyncSettings]'s bounds, so the draw clamp and the persisted
+         * preference clamp cannot drift. Public names preserved for call sites/tests.
+         */
+        const val RANDOM_MIN_COUNT = SyncSettings.MIN_RANDOM_MIX_COUNT
+        const val RANDOM_DEFAULT_COUNT = SyncSettings.DEFAULT_RANDOM_MIX_COUNT
+        const val RANDOM_MAX_COUNT = SyncSettings.MAX_RANDOM_MIX_COUNT
         val RANDOM_PRESETS: List<Int> = listOf(50, 100, 150, 200)
 
         /** Trade-off: large enough to limit Wi-Fi round-trips, bounded in memory. */

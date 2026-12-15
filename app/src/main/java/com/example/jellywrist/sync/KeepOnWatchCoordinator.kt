@@ -55,17 +55,21 @@ class KeepOnWatchCoordinator @Inject constructor(
 
     private var allowMetered = false
     private var allowLowBattery = false
-    private var pendingOnAuthorized: (suspend () -> Unit)? = null
+    private var pendingOnAuthorized: (suspend () -> Boolean)? = null
 
     /**
      * Requests a sync now, raising a [prompt] for the first condition that needs consent.
      *
      * When [onAuthorized] is provided, it runs once both Battery and Metered checks pass,
-     * immediately before [SyncControl.syncNow]. Dismissing any prompt leaves it unexecuted.
+     * immediately before [SyncControl.syncNow]. It must return `true` when the work it just
+     * performed produced something to sync, and `false` to skip the sync — a failed or empty
+     * random draw must not schedule one (DEC-017). Dismissing any prompt leaves the callback
+     * unexecuted, and a callback that throws schedules nothing: the exception propagates to
+     * the caller. In all three cases no [SyncControl.syncNow] is requested.
      *
      * Call [confirm] to grant the pending prompt and continue, or [dismiss] to abandon.
      */
-    suspend fun request(onAuthorized: (suspend () -> Unit)? = null) {
+    suspend fun request(onAuthorized: (suspend () -> Boolean)? = null) {
         allowMetered = false
         allowLowBattery = false
         pendingOnAuthorized = onAuthorized
@@ -101,8 +105,16 @@ class KeepOnWatchCoordinator @Inject constructor(
         _prompt.value = null
         val onAuthorized = pendingOnAuthorized
         pendingOnAuthorized = null
-        onAuthorized?.invoke()
-        SyncTrace.i("keepOnWatch requesting sync allowMetered=$allowMetered allowLowBattery=$allowLowBattery")
-        syncControl.syncNow(allowMetered = allowMetered, allowLowBattery = allowLowBattery)
+        // Snapshot the granted flags before the callback: it suspends (a network draw), and a
+        // request() arriving while it is suspended resets the fields for its own ladder.
+        val grantedMetered = allowMetered
+        val grantedLowBattery = allowLowBattery
+        val proceed = onAuthorized?.invoke() ?: true
+        if (!proceed) {
+            SyncTrace.i("keepOnWatch onAuthorized produced nothing to sync; syncNow skipped")
+            return
+        }
+        SyncTrace.i("keepOnWatch requesting sync allowMetered=$grantedMetered allowLowBattery=$grantedLowBattery")
+        syncControl.syncNow(allowMetered = grantedMetered, allowLowBattery = grantedLowBattery)
     }
 }

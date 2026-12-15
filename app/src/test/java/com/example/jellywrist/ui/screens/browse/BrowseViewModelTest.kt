@@ -10,6 +10,7 @@ import com.example.jellywrist.data.repo.AuthRepository
 import com.example.jellywrist.data.repo.LibraryRepository
 import com.example.jellywrist.support.FakeCollectionDao
 import com.example.jellywrist.support.FakeCollectionTrackDao
+import com.example.jellywrist.support.FakeSyncControl
 import com.example.jellywrist.support.FakeTokenStore
 import com.example.jellywrist.support.FakeTrackDao
 import com.example.jellywrist.ui.error.UiError
@@ -83,6 +84,7 @@ class BrowseViewModelTest {
             collectionDao = collectionDao,
             trackDao = trackDao,
             collectionTrackDao = collectionTrackDao,
+            syncControl = FakeSyncControl(),
         )
     }
 

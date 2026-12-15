@@ -28,6 +28,14 @@ class FakeCollectionDao : CollectionDao {
     val rows = linkedMapOf<String, CollectionEntity>()
     private val flow = MutableStateFlow<List<CollectionEntity>>(emptyList())
 
+    /**
+     * Emulates the `ON DELETE CASCADE` foreign key from [CollectionTrackEntity] to
+     * [CollectionEntity] (Entities.kt): in real Room, any `DELETE` on `collections`
+     * (single row or table-wide) removes the collection's links in the same
+     * statement. Set by [FakeCollectionTrackDao], the only link owner.
+     */
+    var cascadeDeleteLinks: (suspend (collectionIds: List<String>) -> Unit)? = null
+
     private fun emit() {
         flow.value = rows.values.toList()
     }
@@ -72,11 +80,14 @@ class FakeCollectionDao : CollectionDao {
 
     override suspend fun delete(id: String) {
         rows.remove(id)
+        cascadeDeleteLinks?.invoke(listOf(id))
         emit()
     }
 
     override suspend fun clear() {
+        val removedIds = rows.keys.toList()
         rows.clear()
+        cascadeDeleteLinks?.invoke(removedIds)
         emit()
     }
 }
@@ -147,6 +158,15 @@ class FakeCollectionTrackDao(
 ) : CollectionTrackDao {
     val links = mutableListOf<CollectionTrackEntity>()
     private val flow = MutableStateFlow<List<CollectionTrackEntity>>(emptyList())
+
+    init {
+        // Mirror the production FK cascade (Entities.kt): deleting a collection (one row
+        // or table-wide) removes its links. The repository's removeRandomMix relies on it.
+        collectionDao.cascadeDeleteLinks = { collectionIds ->
+            links.removeAll { it.collectionId in collectionIds }
+            emit()
+        }
+    }
 
     private fun emit() {
         flow.value = links.toList()
