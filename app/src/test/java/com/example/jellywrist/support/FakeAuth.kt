@@ -18,9 +18,6 @@ import org.jellyfin.sdk.model.api.ServerDiscoveryInfo
 
 /**
  * Authentication fakes shared by `:app` JVM tests.
- *
- * Common to the companion coordinator and the onboarding screen: both observe the same
- * session, and a state persistence test must be able to wire them to the same [TokenStore].
  */
 
 /** In-memory token store to test persistence without Android Keystore. */

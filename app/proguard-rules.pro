@@ -20,20 +20,13 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 
-# ── slf4j-nop ────────────────────────────────────────────────────────────────────────
+# ── slf4j-nop (SLF4J 2.0 ServiceLoader provider) ─────────────────────────────────────
 # The SDK logs through kotlin-logging→slf4j; without a runtime backend it raises
 # NoClassDefFoundError while loading the class (see docs/claude-code-reference.md).
-# The nop binder is resolved reflectively: R8 does not see the reference.
+# SLF4J 2.0 resolves `NOPServiceProvider` via `ServiceLoader`, so R8 must keep it.
 -keep class org.slf4j.helpers.** { *; }
--dontwarn org.slf4j.impl.StaticLoggerBinder
+-keep class org.slf4j.nop.** { *; }
+-keep class * implements org.slf4j.spi.SLF4JServiceProvider { *; }
 
 # ── Coroutines: debug diagnostics are pruned cleanly ─────────────────────────────────
 -dontwarn kotlinx.coroutines.debug.**
-
-# ── Wire @Serializable DTOs (companion protocol, :core) ──────────────────────────────
-# Wire-protocol DTOs dexed from :core undergo the same R8 pruning as the SDK
-# models: the synthetic `$$serializer` members have no static reference and
-# would disappear without this rule.
--keep,includedescriptorclasses class com.example.jellywrist.wire.**$$serializer { *; }
--keepclassmembers class com.example.jellywrist.wire.** { *** Companion; }
--keepclasseswithmembers class com.example.jellywrist.wire.** { kotlinx.serialization.KSerializer serializer(...); }

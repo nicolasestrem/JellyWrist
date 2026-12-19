@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
@@ -28,6 +28,7 @@ import com.example.jellywrist.ui.screens.player.PlayerScreen
 import com.example.jellywrist.ui.screens.player.PlayerViewModel
 import com.example.jellywrist.ui.screens.random.RandomMixScreen
 import com.example.jellywrist.ui.screens.random.RandomMixViewModel
+import com.example.jellywrist.ui.screens.settings.SettingsLicensesScreen
 import com.example.jellywrist.ui.screens.settings.SettingsLogScreen
 import com.example.jellywrist.ui.screens.settings.SettingsScreen
 import com.example.jellywrist.ui.screens.settings.SettingsStorageScreen
@@ -51,8 +52,29 @@ object JellyRoutes {
     const val SETTINGS = "settings"
     const val SETTINGS_STORAGE = "settings/storage"
     const val SETTINGS_LOG = "settings/log"
+    const val SETTINGS_LICENSES = "settings/licenses"
 
     fun collectionDetail(collectionId: String) = "collection/$collectionId"
+}
+
+/**
+ * Pure deep-link target filter enforcing the signed-out onboarding guard (DEC-017).
+ *
+ * Returns the validated route (`player` or `sync`) only when the user has an active
+ * session and is not currently on [JellyRoutes.ONBOARDING]; otherwise returns `null`.
+ */
+internal fun resolveDeepLinkDestination(
+    hasSession: Boolean,
+    currentRoute: String?,
+    destination: String?,
+): String? {
+    if (destination.isNullOrBlank()) return null
+    if (!hasSession || currentRoute == JellyRoutes.ONBOARDING) return null
+    return if (destination == JellyRoutes.PLAYER || destination == JellyRoutes.SYNC) {
+        destination
+    } else {
+        null
+    }
 }
 
 /**
@@ -78,14 +100,13 @@ fun JellyNav(
 
     LaunchedEffect(pendingDestination, hasSession) {
         val destination = pendingDestination ?: return@LaunchedEffect
-        val currentRoute = navController.currentDestination?.route
-        val isSignedOut = !hasSession && (currentRoute == null || currentRoute == JellyRoutes.ONBOARDING)
-        if (isSignedOut || currentRoute == JellyRoutes.ONBOARDING) {
-            onConsumeDestination()
-            return@LaunchedEffect
-        }
-        if (destination == JellyRoutes.PLAYER || destination == JellyRoutes.SYNC) {
-            navController.navigate(destination) {
+        val target = resolveDeepLinkDestination(
+            hasSession = hasSession,
+            currentRoute = navController.currentDestination?.route,
+            destination = destination,
+        )
+        if (target != null) {
+            navController.navigate(target) {
                 popUpTo(JellyRoutes.HUB) { inclusive = false }
                 launchSingleTop = true
             }
@@ -263,6 +284,7 @@ fun JellyNav(
                         onCyclePeriodicity = viewModel::cyclePeriodicity,
                         onOpenStorage = { navController.navigate(JellyRoutes.SETTINGS_STORAGE) },
                         onOpenSyncLog = { navController.navigate(JellyRoutes.SETTINGS_LOG) },
+                        onOpenLicenses = { navController.navigate(JellyRoutes.SETTINGS_LICENSES) },
                         onSignOut = {
                             viewModel.signOut {
                                 navController.navigate(JellyRoutes.ONBOARDING) {
@@ -291,6 +313,13 @@ fun JellyNav(
 
                     SettingsLogScreen(
                         state = state,
+                        playerSnapshot = playerSnapshot,
+                        onOpenPlayer = { navController.navigate(JellyRoutes.PLAYER) },
+                    )
+                }
+
+                composable(JellyRoutes.SETTINGS_LICENSES) {
+                    SettingsLicensesScreen(
                         playerSnapshot = playerSnapshot,
                         onOpenPlayer = { navController.navigate(JellyRoutes.PLAYER) },
                     )

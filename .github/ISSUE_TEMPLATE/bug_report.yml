@@ -1,0 +1,85 @@
+name: Bug Report
+description: Report a reproducible defect in JellyWrist on Wear OS
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **PUBLIC REPOSITORY HYGIENE — READ BEFORE SUBMITTING**
+        >
+        > Everything posted here is public and permanent. **NEVER** paste:
+        > - Real Jellyfin server URLs, personal domains, DDNS names, or VPN/Tailscale hostnames
+        > - Private LAN or CGNAT IP addresses
+        > - Real usernames, email addresses, user IDs, device IDs, or `X-Emby-Token` / `MediaBrowser` access tokens
+        > - Unredacted `adb logcat` dumps, bugreports, or unredacted screenshots showing your server address or account
+        >
+        > Always replace server addresses and accounts with synthetic placeholders such as `https://jellyfin.example.com` (or RFC 5737 test IP `192.0.2.10`) and synthetic usernames such as `alice_example`.
+
+  - type: input
+    id: watch_environment
+    attributes:
+      label: Watch model & Wear OS version
+      description: Hardware model (or Wear OS emulator image) and Wear OS / Android API version.
+      placeholder: "e.g., Pixel Watch 3 (45mm), Wear OS 5.1 (Android 15 / API 35)"
+    validations:
+      required: true
+
+  - type: input
+    id: app_version
+    attributes:
+      label: JellyWrist version
+      description: App version name/code or Git commit SHA, and whether built in debug or release mode.
+      placeholder: "e.g., 1.0.0 (versionCode 1) / commit abc1234 (release)"
+    validations:
+      required: true
+
+  - type: input
+    id: server_version
+    attributes:
+      label: Jellyfin server version & setup
+      description: Jellyfin server version and relevant transport/codec details (no real hostnames or IPs).
+      placeholder: "e.g., Jellyfin 10.10.6 behind reverse proxy (HTTPS, FLAC/Opus library)"
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Reproduction steps
+      description: Minimal step-by-step instructions to trigger the bug (use `https://jellyfin.example.com` and synthetic usernames).
+      placeholder: |
+        1. Connect to `https://jellyfin.example.com` as `alice_example`
+        2. Pin playlist "Morning Run" and trigger Sync
+        3. Disconnect Wi-Fi and start playback over Bluetooth headphones
+        4. Observe ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected vs. actual behavior
+      description: What should have happened, and what actually happened instead?
+      placeholder: |
+        Expected: Playback advances to track 2 offline without stalling.
+        Actual: Player stops at 0:00 with error state ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Sanitized logs / stack trace (optional)
+      description: Paste relevant stack traces or `logcat` excerpts **after** scrubbing all real domains, LAN/VPN IPs, tokens, and account names.
+      render: text
+      placeholder: |
+        Paste sanitized log output here (verify all server hosts are replaced with jellyfin.example.com)
+
+  - type: checkboxes
+    id: hygiene_confirm
+    attributes:
+      label: Pre-submission privacy check
+      options:
+        - label: I confirm I have removed all real server URLs/domains, LAN/VPN IP addresses, real account names, and tokens from this report and any attached media.
+          required: true

@@ -9,9 +9,7 @@ that contract.
 
 ## Project
 
-JellyWrist is a **standalone Wear OS** app (no paired phone *required*) that syncs music from a **Jellyfin** server to the watch and plays it **fully offline** over Bluetooth headphones. An **optional phone companion** (`:mobile`) assists provisioning and remote management via the Wearable Data Layer (DEC-013).
-
-Three Gradle modules: `:app` (watch, Kotlin + Compose for Wear OS), `:core` (shared JellyfinBackend/AuthRepository/TokenStore/TLS layer + wire protocol), `:mobile` (phone companion, Compose Material3). The watch app remains standalone — the companion is optional.
+JellyWrist is a **standalone Wear OS** app (single Gradle module `:app`, no phone companion — `DEC-018`) that syncs music from a **Jellyfin** server to the watch and plays it **fully offline** over Bluetooth headphones. Published Play Store `applicationId` is `com.leophir.jellywrist` (`DEC-019`), while the Kotlin source namespace remains `com.example.jellywrist`.
 
 ## Commands
 
@@ -19,7 +17,7 @@ Windows (PowerShell) uses `.\gradlew.bat`; the Bash tool / CI use `./gradlew`.
 
 ```powershell
 .\gradlew.bat assembleDebug                 # build debug APK -> app/build/outputs/apk/debug/
-.\gradlew.bat testDebugUnitTest             # JVM unit tests (app, core, and mobile modules)
+.\gradlew.bat testDebugUnitTest             # JVM unit tests (:app)
 .\gradlew.bat lint                          # Android Lint
 .\gradlew.bat connectedDebugAndroidTest     # instrumented tests (needs a Wear emulator/device)
 .\gradlew.bat installDebug                  # install onto attached watch/emulator
@@ -30,7 +28,7 @@ Windows (PowerShell) uses `.\gradlew.bat`; the Bash tool / CI use `./gradlew`.
 ```
 
 CI (`.github/workflows/android.yml`) runs the public-hygiene scan, `./gradlew lintDebug`,
-`assembleDebug testDebugUnitTest`, and `assembleRelease` on every push to `main` and every PR.
+`assembleDebug testDebugUnitTest`, and `assembleRelease bundleRelease` on every push to `main` and every PR.
 
 ## Build-configuration gotchas
 

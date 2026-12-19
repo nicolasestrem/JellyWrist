@@ -6,23 +6,13 @@ Standalone **Wear OS** app that syncs music from a **Jellyfin** server to an And
 
 The Orbit Pulse brand combines a sync loop, an audio waveform, and a watch crown. The Android icons, favicons, and social visuals are collected in [docs/brand](docs/brand/README.md).
 
-The Android application ID is `com.example.jellywrist`; 0.0.1 is the first public identity, so there is no pre-public package to upgrade from.
+The Play Store Android application ID is `com.leophir.jellywrist` (source namespace `com.example.jellywrist`).
 
-The product and technical details live in the [unified design plan](PLAN.md).
+The product and technical details live in the [unified design plan](PLAN.md) and `/specs`.
 
 ## Status
 
-**`0.0.1`** is the first public source release. The interfaces, local storage,
-and companion protocol may still evolve. JellyWrist is an independent project,
-not affiliated with or endorsed by the Jellyfin project.
-
-## Modules
-
-- `:app` — standalone Wear OS app;
-- `:core` — shared authentication, Jellyfin access, TLS, and protocol;
-- `:mobile` — optional Android companion via the Wearable Data Layer.
-
-The watch never requires the phone companion.
+**`1.0.0`** prepares JellyWrist for public open-source and Google Play Store Wear OS release as a single-module (`:app`) standalone watch application (`minSdk 34`, Wear OS 5+). JellyWrist is an independent project, not affiliated with or endorsed by the Jellyfin project.
 
 ## Build and verify
 
@@ -33,30 +23,33 @@ local file `local.properties` containing `sdk.dir=<path-to-the-SDK>`, then run:
 ./scripts/check-public-hygiene.sh
 ./gradlew lintDebug
 ./gradlew testDebugUnitTest
-./gradlew assembleDebug
+./gradlew assembleDebug assembleRelease bundleRelease
 ```
 
-Instrumented tests require a watch or a Wear OS emulator. Release APKs are only
-signed when a local, never-committed signing configuration is provided.
+Instrumented tests (`./gradlew connectedDebugAndroidTest`) require a watch or a Wear OS emulator.
+Release APKs and Play App Bundles (`.aab`) are only signed when a local, never-committed
+`keystore.properties` signing configuration is provided.
 
 ### Continuous integration
 
 Android CI first runs the public-hygiene scan, then `lintDebug`,
-`assembleDebug testDebugUnitTest`, and `assembleRelease` on pull requests and pushes to `main`. Only pushes to `main`
-upload the watch and mobile debug/release APKs, retained for seven days. Pull
+`assembleDebug testDebugUnitTest`, and `assembleRelease bundleRelease` on pull requests and pushes to `main`.
+Only pushes to `main` upload the watch debug and release APKs, retained for seven days. Pull
 requests build and verify the same variants without uploading APKs.
 
 Concurrency is grouped by workflow and pull request number or ref. New runs
 cancel superseded running pull request runs, but do not cancel running `main`
-builds. GitHub may replace an older pending run in the same group. Gradle caching
-is unchanged; the APK retention policy applies to new artifacts, not existing ones.
+builds.
 
-## Security and contributions
+## Security, privacy, and contributions
 
-Read [SECURITY.md](SECURITY.md) before reporting a vulnerability and
-[CONTRIBUTING.md](CONTRIBUTING.md) before contributing. Never publish a real server
-address, account identifier, production log, or secret.
+Read [SECURITY.md](SECURITY.md) before reporting a vulnerability, [PRIVACY.md](PRIVACY.md) for
+data-handling and local storage details, and [CONTRIBUTING.md](CONTRIBUTING.md) before
+contributing. Never publish a real server address, account identifier, production log, or secret.
 
 ## License
 
-JellyWrist is released under the [MIT License](LICENSE).
+JellyWrist is released under the [MIT License](LICENSE). Third-party open-source attributions
+and full license texts (including GNU LGPL-3.0 + GPL-3.0 for the Jellyfin Kotlin SDK) are
+provided in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) and in the in-app
+**Settings → Open-source licenses** screen.

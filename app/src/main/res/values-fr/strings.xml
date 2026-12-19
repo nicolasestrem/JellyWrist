@@ -18,10 +18,8 @@
     <string name="onboarding_qc_unavailable_title">Quick Connect requis</string>
     <string name="onboarding_qc_unavailable_hint">Activez Quick Connect sur votre serveur (Tableau de bord → Quick Connect), puis réessayez.</string>
     <string name="onboarding_retry">Réessayer</string>
-    <string name="onboarding_status_phone_setup">Configuration depuis le téléphone…</string>
     <string name="onboarding_status_approve_code">Validez ce code dans Jellyfin.</string>
     <string name="onboarding_status_code_expired">Code expiré. Réessayez.</string>
-    <string name="onboarding_status_phone_failed">Échec de la configuration depuis le téléphone.</string>
     <string name="onboarding_status_connection_lost">Connexion perdue. Réessayez.</string>
     <string name="onboarding_status_unexpected_failure">Échec inattendu. Réessayez.</string>
     <string name="onboarding_status_request_expired">Requête expirée. Réessayez.</string>
@@ -164,6 +162,8 @@
     <string name="library_nav_settings">Réglages</string>
     <string name="settings_section_storage">Stockage</string>
     <string name="settings_section_log">Journal de sync</string>
+    <string name="settings_section_licenses">Licences open source</string>
+    <string name="licenses_app_summary">JellyWrist est distribué sous licence MIT (Copyright © 2026 nicolasestrem). Les textes complets des licences tierces (dont GNU LGPL-3.0 + GPL-3.0 pour le SDK Jellyfin, Apache-2.0 et MIT) sont publiés dans THIRD_PARTY_LICENSES.md du dépôt source.</string>
     <string name="settings_charging_only">En charge uniquement</string>
     <string name="settings_unmetered_only">Wi-Fi non mesuré</string>
     <string name="settings_periodicity">Sync toutes les %1$dh</string>

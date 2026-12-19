@@ -54,7 +54,7 @@ class PlayerViewModel @Inject constructor(
                 ?: playable.indexOfFirst { candidate ->
                     tracks.indexOfFirst { it.id == candidate.id } >= startIndex
                 }.coerceAtLeast(0)
-            playerController.playQueue(playable, baseUrl, playableIndex)
+            playerController.playQueue(playable, baseUrl, playableIndex, collectionId)
         }
     }
     fun togglePlayPause() = playerController.togglePlayPause()

@@ -1,34 +1,25 @@
 package com.example.jellywrist.di
 
-import com.example.jellywrist.data.reset.LocalDataReset
-import com.example.jellywrist.data.reset.ServerDataReset
 import com.example.jellywrist.sync.PeriodicSyncArmer
 import com.example.jellywrist.sync.SyncControl
 import com.example.jellywrist.sync.SyncScheduler
-import dagger.Binds
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
-/** Binds the [ServerDataReset] port to full local erasure. */
+/** Provides JVM-fakeable sync ports backed by [SyncScheduler]. */
 @Module
 @InstallIn(SingletonComponent::class)
-abstract class ResetModule {
+object ResetModule {
 
-    @Binds
+    @Provides
     @Singleton
-    abstract fun bindServerDataReset(impl: LocalDataReset): ServerDataReset
+    fun providePeriodicSyncArmer(syncScheduler: SyncScheduler): PeriodicSyncArmer =
+        PeriodicSyncArmer(syncScheduler::schedulePeriodic)
 
-    companion object {
-        @Provides
-        @Singleton
-        fun providePeriodicSyncArmer(syncScheduler: SyncScheduler): PeriodicSyncArmer =
-            PeriodicSyncArmer(syncScheduler::schedulePeriodic)
-
-        @Provides
-        @Singleton
-        fun provideSyncControl(syncScheduler: SyncScheduler): SyncControl = syncScheduler
-    }
+    @Provides
+    @Singleton
+    fun provideSyncControl(syncScheduler: SyncScheduler): SyncControl = syncScheduler
 }

@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Storage
@@ -69,6 +70,7 @@ fun SettingsScreen(
     onOpenStorage: () -> Unit,
     onOpenSyncLog: () -> Unit,
     onSignOut: () -> Unit,
+    onOpenLicenses: () -> Unit = {},
 ) {
     val transformationSpec = rememberTransformationSpec()
     var showSignOutConfirm by remember { mutableStateOf(false) }
@@ -223,6 +225,18 @@ fun SettingsScreen(
                 leadingIcon = Icons.Rounded.History,
                 style = WatchRowStyle.Tonal,
                 onClick = onOpenSyncLog,
+                modifier = Modifier.transformedHeight(this, transformationSpec),
+                transformation = SurfaceTransformation(transformationSpec),
+            )
+        }
+
+        // Open-source licenses -> settings/licenses
+        item(key = "settings_licenses", contentType = "nav_row") {
+            WatchRow(
+                label = stringResource(R.string.settings_section_licenses),
+                leadingIcon = Icons.Rounded.Description,
+                style = WatchRowStyle.Tonal,
+                onClick = onOpenLicenses,
                 modifier = Modifier.transformedHeight(this, transformationSpec),
                 transformation = SurfaceTransformation(transformationSpec),
             )

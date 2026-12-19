@@ -16,33 +16,11 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Purge port for data **tied to the current server**.
- *
- * Abstracted for two reasons: the companion coordinator only needs this operation
- * (not the full factory reset), and keeping it abstract leaves it constructible in
- * a JVM test — [LocalDataReset] aggregates Room DAOs and Media3's `DownloadManager`, both
- * of which depend on an Android `Context`.
- */
-fun interface ServerDataReset {
-    /**
-     * Erases the previous server's data and leaves the watch **ready to sync** the
-     * new one — the session and settings are untouched.
-     */
-    suspend fun clearServerData()
-}
-
-/**
- * Erasure of the watch's local data (PLAN.md §8 task 13).
- *
- * Extracted from the settings screen: sign-out is no longer the only path that must erase
- * everything — a reconfiguration to another server ordered by the phone
- * (`CompanionSetupCoordinator`) must purge the old server's catalog, otherwise foreign
- * Jellyfin identifiers survive in the database and the downloaded tracks no longer
- * correspond to anything.
+ * Full erasure of the watch's local state on sign-out (PLAN.md §8 task 13).
  */
 @Singleton
-class LocalDataReset @Inject constructor(
-    private val syncScheduler: SyncScheduler,
+class LocalDataReset internal constructor(
+    private val cancelAllSyncWork: () -> Unit,
     private val trackDao: TrackDao,
     private val trackDownloader: TrackDownloader,
     private val collectionTrackDao: CollectionTrackDao,
@@ -50,37 +28,45 @@ class LocalDataReset @Inject constructor(
     private val syncLogDao: SyncLogDao,
     private val accountDao: AccountDao,
     private val serverDao: ServerDao,
-    private val queueStore: QueueStore,
+    private val clearPlaybackQueue: suspend () -> Unit,
     private val settingsRepository: SettingsRepository,
     private val authRepository: AuthRepository,
-) : ServerDataReset {
+) {
+
+    @Inject
+    constructor(
+        syncScheduler: SyncScheduler,
+        trackDao: TrackDao,
+        trackDownloader: TrackDownloader,
+        collectionTrackDao: CollectionTrackDao,
+        collectionDao: CollectionDao,
+        syncLogDao: SyncLogDao,
+        accountDao: AccountDao,
+        serverDao: ServerDao,
+        queueStore: QueueStore,
+        settingsRepository: SettingsRepository,
+        authRepository: AuthRepository,
+    ) : this(
+        cancelAllSyncWork = syncScheduler::cancelAll,
+        trackDao = trackDao,
+        trackDownloader = trackDownloader,
+        collectionTrackDao = collectionTrackDao,
+        collectionDao = collectionDao,
+        syncLogDao = syncLogDao,
+        accountDao = accountDao,
+        serverDao = serverDao,
+        clearPlaybackQueue = queueStore::clear,
+        settingsRepository = settingsRepository,
+        authRepository = authRepository,
+    )
 
     /**
-     * Purges the previous server's catalog, then **re-arms** the periodic sync.
+     * Factory reset: [purge] plus settings and the encrypted session token.
      *
-     * The re-arming is not cosmetic: [purge] cancels every job carrying the sync tag,
-     * unique periodic job included, and nothing else recreates it before the next process
-     * start or a settings change. Without it, the reconfigured watch would silently stop
-     * syncing on its own.
-     *
-     * The settings and the session **survive** — a successful reconfiguration has just
-     * written the new session.
-     */
-    override suspend fun clearServerData() {
-        purge()
-        syncScheduler.schedulePeriodic()
-    }
-
-    /**
-     * Factory reset: [purge] plus the settings and the token — nothing survives, not even
-     * the periodic job (unlike [clearServerData], which prepares a new server).
-     *
-     * The token goes **first**, and the ordering here is a safety guarantee, not a detail:
-     * [purge] touches WorkManager, Media3's `DownloadManager`, five Room tables and the
-     * playback queue — as many chances to fail. But `SettingsViewModel.signOut` announces
-     * "signed out" from its `finally` and navigates regardless: a token surviving a
-     * failed purge would leave the user convinced they're signed out while their
-     * credentials still sit in the Keystore. Nothing in [purge] needs the session.
+     * The token goes **first** as a safety guarantee: [purge] touches WorkManager, Media3's
+     * `DownloadManager`, Room tables, and the playback queue. `SettingsViewModel.signOut`
+     * navigates back to onboarding from `finally` regardless, so erasing the token first
+     * guarantees credentials never survive an interrupted purge.
      */
     suspend fun factoryReset() {
         authRepository.signOut()
@@ -89,14 +75,12 @@ class LocalDataReset @Inject constructor(
     }
 
     /**
-     * Erases everything indexed by the server's identifiers: scheduled jobs,
-     * downloaded bytes, Room catalog, sync log and persisted playback queue.
+     * Erases scheduled jobs, downloaded bytes, Room catalog, sync log, and persisted playback queue.
      *
-     * Order matters: downloads go first (the `DownloadManager` references
-     * track ids), then the tables.
+     * Order matters: downloads go first (`DownloadManager` references track ids), then tables.
      */
     private suspend fun purge() {
-        syncScheduler.cancelAll()
+        cancelAllSyncWork()
         val allTrackIds = trackDao.observeAll().first().map { it.id }
         if (allTrackIds.isNotEmpty()) trackDownloader.remove(allTrackIds)
         collectionTrackDao.clear()
@@ -105,6 +89,6 @@ class LocalDataReset @Inject constructor(
         syncLogDao.clear()
         accountDao.clear()
         serverDao.clear()
-        queueStore.clear()
+        clearPlaybackQueue()
     }
 }

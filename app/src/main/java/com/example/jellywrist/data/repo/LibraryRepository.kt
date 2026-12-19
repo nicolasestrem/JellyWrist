@@ -72,34 +72,6 @@ class LibraryRepository @Inject constructor(
     fun observeTracks(collectionId: String): Flow<List<TrackEntity>> =
         collectionTrackDao.observeTracks(collectionId)
 
-    /** All locally-known titles, sorted by title (Titles tab). */
-    fun observeAllTracks(): Flow<List<TrackEntity>> = trackDao.observeAll()
-
-    /**
-     * Refreshes a first batch of titles for the Titles tab (one alphabetical page).
-     *
-     * Deliberately capped at one page: a library can contain tens of
-     * thousands of titles — the tab is for browsing, content building goes through
-     * pinning collections or [syncRandomSongs].
-     */
-    suspend fun refreshSongs(): Result<Unit> = runCatching {
-        val session = authRepository.currentSession() ?: error("No session")
-        val api = backend.apiClient(session.baseUrl, session.accessToken)
-
-        val items = api.itemsApi.getItems(
-            userId = session.userId.toUUID(),
-            includeItemTypes = listOf(BaseItemKind.AUDIO),
-            recursive = true,
-            sortBy = listOf(ItemSortBy.SORT_NAME),
-            sortOrder = listOf(SortOrder.ASCENDING),
-            fields = listOf(ItemFields.MEDIA_SOURCES),
-            startIndex = 0,
-            limit = PAGE_SIZE,
-        ).content.items
-
-        mergeTracks(items.map { it.toTrackEntity() })
-    }
-
     /**
      * "Sync N random songs": asks the server for [count] (clamped to
      * [RANDOM_MIN_COUNT]..[RANDOM_MAX_COUNT]) random songs (`sortBy=RANDOM` — the draw is done
@@ -174,8 +146,9 @@ class LibraryRepository @Inject constructor(
     /**
      * Pins or unpins a collection.
      *
-     * On pinning, tracks are refreshed first: the sync engine needs
-     * server sizes for capacity control before enqueueing anything (REQ-008).
+     * On pinning, tracks are refreshed first: the sync engine needs server sizes for capacity
+     * control before enqueueing anything (REQ-008). On unpinning, an automatic sync pass is
+     * scheduled so newly orphaned tracks are purged under user constraints (REQ-006).
      */
     suspend fun setPinned(collectionId: String, pinned: Boolean) {
         if (pinned) {
@@ -186,6 +159,9 @@ class LibraryRepository @Inject constructor(
                 }
         }
         collectionDao.setPinned(collectionId, pinned)
+        if (!pinned) {
+            syncControl.scheduleAutomaticOneShot()
+        }
         SyncTrace.i("setPinned collection=$collectionId pinned=$pinned")
     }
 
@@ -407,7 +383,7 @@ class LibraryRepository @Inject constructor(
 
     companion object {
         /** Stable identifier of the "random songs" local collection. */
-        const val RANDOM_COLLECTION_ID = com.example.jellywrist.wire.WireLocalCollectionIds.LOCAL_RANDOM_MIX
+        const val RANDOM_COLLECTION_ID = "local-random-songs"
 
         /**
          * Aliases of [SyncSettings]'s bounds, so the draw clamp and the persisted

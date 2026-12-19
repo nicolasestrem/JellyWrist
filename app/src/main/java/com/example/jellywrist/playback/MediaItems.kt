@@ -1,5 +1,6 @@
 package com.example.jellywrist.playback
 
+import android.os.Bundle
 import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -21,6 +22,9 @@ import com.example.jellywrist.data.jellyfin.JellyfinUrls
  */
 object MediaItems {
 
+    /** Metadata extra carrying the originating collection ID for [QueueStore] and [com.example.jellywrist.tile.JellyTile]. */
+    const val EXTRA_COLLECTION_ID = "jellywrist_collection_id"
+
     /**
      * Pure filter: playable tracks (`READY`), order preserved. Separated from [MediaItem]
      * construction (which touches `android.net.Uri`, not runnable in JVM tests) to stay
@@ -30,27 +34,37 @@ object MediaItems {
         tracks.filter { it.state == TrackState.READY }
 
     /** Playable playback queue: filters to `READY` tracks, order preserved. */
-    fun playableQueue(tracks: List<TrackEntity>, baseUrl: String): List<MediaItem> =
-        playableTracks(tracks).map { toMediaItem(it, baseUrl) }
+    fun playableQueue(
+        tracks: List<TrackEntity>,
+        baseUrl: String,
+        collectionId: String? = null,
+    ): List<MediaItem> = playableTracks(tracks).map { toMediaItem(it, baseUrl, collectionId) }
 
     /** Converts a `READY` track. The caller guarantees the state — see [playableQueue]. */
-    fun toMediaItem(track: TrackEntity, baseUrl: String): MediaItem {
+    fun toMediaItem(
+        track: TrackEntity,
+        baseUrl: String,
+        collectionId: String? = null,
+    ): MediaItem {
         val artworkUri = track.imageTag?.let {
             JellyfinUrls.primaryImage(baseUrl, track.albumId ?: track.id, it).toUri()
+        }
+        val metadataBuilder = MediaMetadata.Builder()
+            .setTitle(track.title)
+            .setArtist(track.artist)
+            .setAlbumTitle(track.album)
+            .setArtworkUri(artworkUri)
+            .setTrackNumber(track.indexNumber)
+        if (collectionId != null) {
+            metadataBuilder.setExtras(
+                Bundle().apply { putString(EXTRA_COLLECTION_ID, collectionId) },
+            )
         }
         return MediaItem.Builder()
             .setMediaId(track.id)
             .setUri(JellyfinUrls.trackFile(baseUrl, track.id).toUri())
             .setCustomCacheKey(track.id)
-            .setMediaMetadata(
-                MediaMetadata.Builder()
-                    .setTitle(track.title)
-                    .setArtist(track.artist)
-                    .setAlbumTitle(track.album)
-                    .setArtworkUri(artworkUri)
-                    .setTrackNumber(track.indexNumber)
-                    .build(),
-            )
+            .setMediaMetadata(metadataBuilder.build())
             .build()
     }
 }

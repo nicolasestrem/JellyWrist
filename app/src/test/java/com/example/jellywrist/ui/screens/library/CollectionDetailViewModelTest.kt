@@ -181,7 +181,7 @@ class CollectionDetailViewModelTest {
     }
 
     @Test
-    fun `togglePinned gates sync behind consent when pinning and unpins without consent`() = runTest {
+    fun `togglePinned gates Room pin and sync behind consent and schedules orphan purge on unpin`() = runTest {
         collectionDao.upsertAll(
             listOf(CollectionEntity(id = collectionUuid, type = CollectionType.PLAYLIST, name = "Roadtrip", pinned = false)),
         )
@@ -197,21 +197,33 @@ class CollectionDetailViewModelTest {
         vm.uiState.test {
             awaitMatching { it.collectionName == "Roadtrip" && !it.pinned }
 
+            // GAP-020: consent prompt must appear BEFORE Room is mutated.
             vm.togglePinned()
-            val prompted = awaitMatching { it.pinned && it.consentPrompt == ConsentPrompt.Metered }
-            assertTrue(prompted.pinned)
+            val prompted = awaitMatching { it.consentPrompt == ConsentPrompt.Metered }
+            assertFalse("Collection must stay unpinned until consent is confirmed", prompted.pinned)
             assertEquals(emptyList<Pair<Boolean, Boolean>>(), syncControl.syncNowCalls)
 
+            // Dismissing consent leaves the collection unpinned and schedules nothing.
+            vm.dismissConsent()
+            val dismissed = awaitMatching { it.consentPrompt == null }
+            assertFalse(dismissed.pinned)
+            assertEquals(emptyList<Pair<Boolean, Boolean>>(), syncControl.syncNowCalls)
+
+            // Confirming consent pins the collection and triggers syncNow.
+            vm.togglePinned()
+            awaitMatching { it.consentPrompt == ConsentPrompt.Metered }
             vm.confirmConsent()
-            awaitMatching { it.consentPrompt == null }
+            val pinned = awaitMatching { it.pinned && it.consentPrompt == null }
+            assertTrue(pinned.pinned)
             assertEquals(listOf(true to false), syncControl.syncNowCalls)
 
-            // Unpinning does not prompt or trigger syncNow.
+            // Unpinning does not prompt, does not call syncNow, and schedules automatic orphan purge.
             vm.togglePinned()
             val unpinned = awaitMatching { !it.pinned }
             assertFalse(unpinned.pinned)
             assertNull(unpinned.consentPrompt)
             assertEquals(1, syncControl.syncNowCalls.size)
+            assertEquals(1, syncControl.automaticOneShotCalls)
 
             cancelAndIgnoreRemainingEvents()
         }
@@ -246,12 +258,15 @@ class CollectionDetailViewModelTest {
 
     private class RecordingSyncControl : SyncControl {
         val syncNowCalls = mutableListOf<Pair<Boolean, Boolean>>()
+        var automaticOneShotCalls = 0
 
         override suspend fun syncNow(allowMetered: Boolean, allowLowBattery: Boolean) {
             syncNowCalls.add(allowMetered to allowLowBattery)
         }
 
-        override suspend fun scheduleAutomaticOneShot() = Unit
+        override suspend fun scheduleAutomaticOneShot() {
+            automaticOneShotCalls++
+        }
     }
 
     private class FakePreconditions : SyncPreconditions {

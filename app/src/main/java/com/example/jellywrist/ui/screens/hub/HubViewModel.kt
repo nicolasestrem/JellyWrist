@@ -12,9 +12,9 @@ import com.example.jellywrist.data.settings.SettingsRepository
 import com.example.jellywrist.data.settings.SyncSettings
 import com.example.jellywrist.data.db.TrackDao
 import com.example.jellywrist.network.NetworkAwareness
+import com.example.jellywrist.sync.SyncBlockers
 import com.example.jellywrist.sync.SyncScheduler
 import com.example.jellywrist.sync.SyncState
-import com.example.jellywrist.wire.WireSyncBlockers
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -185,11 +185,11 @@ class HubViewModel internal constructor(
                 CollectionSyncStatus.WaitingForSpace
 
             counts.toDownload > 0 -> when {
-                conditions.blocker == WireSyncBlockers.METERED_CONFIRMATION_REQUIRED ||
+                conditions.blocker == SyncBlockers.METERED_CONFIRMATION_REQUIRED ||
                     (settings.unmeteredOnly && !conditions.isUnmetered) ->
                     CollectionSyncStatus.WaitingForWifi
 
-                conditions.blocker == WireSyncBlockers.LOW_BATTERY_CONFIRMATION_REQUIRED ||
+                conditions.blocker == SyncBlockers.LOW_BATTERY_CONFIRMATION_REQUIRED ||
                     (settings.requiresCharging && !conditions.isCharging) ->
                     CollectionSyncStatus.WaitingForCharger
 
@@ -209,13 +209,13 @@ class HubViewModel internal constructor(
         SyncState.PAUSED -> HubSyncStatus.PAUSED
         SyncState.FAILED -> HubSyncStatus.FAILED
         SyncState.QUEUED -> when (conditions.blocker) {
-            WireSyncBlockers.METERED_CONFIRMATION_REQUIRED -> HubSyncStatus.WAITING_WIFI
-            WireSyncBlockers.LOW_BATTERY_CONFIRMATION_REQUIRED -> HubSyncStatus.WAITING_CHARGER
+            SyncBlockers.METERED_CONFIRMATION_REQUIRED -> HubSyncStatus.WAITING_WIFI
+            SyncBlockers.LOW_BATTERY_CONFIRMATION_REQUIRED -> HubSyncStatus.WAITING_CHARGER
             else -> HubSyncStatus.QUEUED
         }
         SyncState.IDLE -> when {
-            conditions.blocker == WireSyncBlockers.METERED_CONFIRMATION_REQUIRED -> HubSyncStatus.WAITING_WIFI
-            conditions.blocker == WireSyncBlockers.LOW_BATTERY_CONFIRMATION_REQUIRED -> HubSyncStatus.WAITING_CHARGER
+            conditions.blocker == SyncBlockers.METERED_CONFIRMATION_REQUIRED -> HubSyncStatus.WAITING_WIFI
+            conditions.blocker == SyncBlockers.LOW_BATTERY_CONFIRMATION_REQUIRED -> HubSyncStatus.WAITING_CHARGER
             pinnedCounts.any { it.pendingBudget > 0 } -> HubSyncStatus.WAITING_SPACE
             pinnedCounts.any { it.toDownload > 0 } && settings.unmeteredOnly && !conditions.isUnmetered ->
                 HubSyncStatus.WAITING_WIFI

@@ -132,7 +132,7 @@ class JellyPlaybackService : MediaSessionService() {
             if (player.mediaItemCount == 0 && saved.trackIds.isNotEmpty() && baseUrl != null) {
                 val byId = trackDao.byIds(saved.trackIds).associateBy { it.id }
                 val ordered = saved.trackIds.mapNotNull { byId[it] }
-                val items = MediaItems.playableQueue(ordered, baseUrl)
+                val items = MediaItems.playableQueue(ordered, baseUrl, saved.lastCollectionId)
                 if (items.isNotEmpty()) {
                     player.setMediaItems(items, saved.index.coerceIn(0, items.lastIndex), saved.positionMs)
                     player.prepare()
@@ -171,8 +171,12 @@ class JellyPlaybackService : MediaSessionService() {
         if (ids.isEmpty()) return
         val index = player.currentMediaItemIndex
         val position = player.currentPosition
+        val collectionId = player.currentMediaItem
+            ?.mediaMetadata
+            ?.extras
+            ?.getString(MediaItems.EXTRA_COLLECTION_ID)
         appScope.launch {
-            queueStore.save(ids, index, position, collectionId = null)
+            queueStore.save(ids, index, position, collectionId = collectionId)
         }
     }
 

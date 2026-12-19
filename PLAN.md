@@ -38,7 +38,7 @@ Let users carry their Jellyfin music library on their wrist: the user selects pl
 
 | Decision | Choice | Rationale |
 |---|---|---|
-| Architecture | **Standalone** (100% watch app, direct connection to the server). *Optional* phone companion (DEC-013) | The watch never *requires* a phone; the `:mobile` companion assists provisioning via the Wearable Data Layer |
+| Architecture | **Standalone** (100% single-module `:app` watch app, direct connection to the server; `DEC-018` retired the optional `:mobile` companion) | The watch never requires or pairs with a phone app |
 | Playback mode | **Download only** (no streaming in v1) | Playback always available; reduced surface |
 | Jellyfin client | **Official Kotlin SDK `org.jellyfin.sdk`** (Android artifact) | Typed, maintained (~1 release/month), Quick Connect + server discovery included; lightweight dependencies (OkHttp 5, kotlinx-*) |
 | Auth | **Quick Connect first**, `AuthenticateByName` as fallback | No password to type on a 4 cm screen |
@@ -50,7 +50,7 @@ Let users carry their Jellyfin music library on their wrist: the user selects pl
 ### 1.3 Out of scope (v1)
 
 - Live streaming from the server.
-- ~~Phone companion app.~~ → **Lifted by DEC-013 (2026-08-11)**: an optional companion app (`:mobile`) assists provisioning and remote management via the Wearable Data Layer. The watch remains standalone — it never *requires* a paired phone.
+- Phone companion app (`DEC-018` retired the earlier `DEC-013` `:mobile` companion and restored a 100% standalone watch-only scope).
 - Server-side transcoding (v2 option if storage is too constrained).
 - Podcasts, audiobooks, videos, synced lyrics.
 - Simultaneous multi-server and multi-account support.

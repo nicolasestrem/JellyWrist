@@ -41,7 +41,9 @@ class QueueStore @Inject constructor(
             prefs[KEY_IDS] = trackIds.joinToString(SEPARATOR)
             prefs[KEY_INDEX] = index
             prefs[KEY_POSITION] = positionMs
-            if (collectionId != null) prefs[KEY_COLLECTION] = collectionId else prefs.remove(KEY_COLLECTION)
+            if (collectionId != null) {
+                prefs[KEY_COLLECTION] = collectionId
+            }
         }
     }
 

@@ -1,24 +1,22 @@
 # Project Context
 
 ## Summary
-JellyWrist is a watch-first Wear OS application that syncs music collections from a Jellyfin media server for fully-offline Bluetooth playback. An optional phone companion (`:mobile`) provisions the watch and manages its library over the Wearable Data Layer; the watch never *requires* a paired phone (DEC-013). The public brand and source namespace changed from JellyWatch to JellyWrist on 2026-08-11 (DEC-012); the Android `applicationId` and every persistence and scheduling identifier now use the `jellywrist` identity (DEC-016), because 0.0.1 is the first public release and no pre-public installation needs preserving.
+JellyWrist is a standalone Wear OS application (single Gradle module `:app`, `minSdk = 34`, Wear OS 5+) that syncs music collections from a Jellyfin media server for fully-offline Bluetooth playback without a phone (`DEC-018` retired the earlier `DEC-013` `:mobile` phone companion and folded `:core` back into `:app`). The public brand and source namespace changed from JellyWatch to JellyWrist on 2026-08-11 (`DEC-012`); local persistence and scheduling identifiers use the `jellywrist` identity (`DEC-016`), and the published Google Play Store `applicationId` is `com.leophir.jellywrist` (`versionName = "1.0.0"`, `versionCode = 1`, `DEC-019`) while preserving the `com.example.jellywrist` Kotlin source namespace.
 
-The project's first public release is `0.0.1` (versionCode 1 in both `:app` and `:mobile`), licensed under MIT (Copyright (c) 2026 nicolasestrem). The public repository starts from a single reviewed root commit; the pre-release private history is not published.
+The project is licensed under MIT (`Copyright (c) 2026 nicolasestrem`), with full third-party attributions (including GNU LGPL-3.0 + GPL-3.0 for `org.jellyfin.sdk`) in `THIRD_PARTY_LICENSES.md` and `SettingsLicensesScreen`.
 
 ## Users and stakeholders
-- **End user**: Wears a Wear OS 5+ smartwatch and wants their Jellyfin music library available offline over Bluetooth headphones. A phone companion is optional and only assists provisioning and remote management [VERIFIED: README.md, REQ-001 as amended by DEC-013].
+- **End user**: Wears a Wear OS 5+ smartwatch and wants their Jellyfin music library available offline over Bluetooth headphones without needing a phone [VERIFIED: `README.md`, REQ-001, `DEC-018`].
 - **Jellyfin server owner**: Runs a Jellyfin instance (self-hosted or remote). The client must not mutate server-side data beyond optional playback reports; playback reporting itself is still deferred (REQ-010) [VERIFIED: PLAN.md §3, DEC-006, `SyncEngine.kt`].
 - **Developer / repo owner**: nicolasestrem. Author of the specs, the repository contract, and the implementation; the attribution is intentional public metadata [VERIFIED: `AGENTS.md`, `specs/DECISION_LOG.md`, `LICENSE`].
 
 ## Current or starting state
-The public repository starts at the `0.0.1` release state: a single reviewed root commit, versionCode 1, and both application modules on versionName `0.0.1`. No earlier commits, pull requests, branches, or CI runs exist in that repository [VERIFIED: `app/build.gradle.kts`, `mobile/build.gradle.kts`, `specs/09_PUBLIC_RELEASE_AUDIT.md`].
-
-1. **Three Gradle modules** — `:app` (watch, Wear OS), `:core` (shared Jellyfin/auth/TLS layer and wire protocol), `:mobile` (optional phone companion) [VERIFIED: `settings.gradle.kts` and the three module build files].
-2. **Application shell and UI** — Hilt DI graph, Wear Compose `SwipeDismissableNavHost`, Watch Launcher Hub (`hub`) + push destinations (`onboarding`, `browse`, `random_mix`, `collection/{collectionId}`, `sync`, `player`, `settings`, `settings/storage`, `settings/log`), the Aurora theme, `NowPlayingPill` player access across drilldowns, classified `ErrorMapper` errors, and a "Resume playback" Tile under package `com.example.jellywrist`; the phone app adds Compose Material3 onboarding, browse, and home screens under `com.example.jellywrist.mobile` [VERIFIED: local source tree, DEC-017].
-3. **Authentication, Room database, sync, download, and playback are implemented** (detailed below); the earlier "none of these exist" statements in this file are obsolete [VERIFIED: local source tree, `CHANGELOG.md`].
+1. **Single Gradle module (`:app`)** — standalone Wear OS watch application (`DEC-018` removed `:mobile` and merged `:core` into `:app`) [VERIFIED: `settings.gradle.kts`, `app/build.gradle.kts`].
+2. **Application shell and UI** — Hilt DI graph, Wear Compose `SwipeDismissableNavHost`, Watch Launcher Hub (`hub`) + push destinations (`onboarding`, `browse`, `random_mix`, `collection/{collectionId}`, `sync`, `player`, `settings`, `settings/storage`, `settings/log`, `settings/licenses`), the Aurora theme, `NowPlayingPill` player access across drilldowns, classified `ErrorMapper` errors, and a "Resume playback" Tile under package `com.leophir.jellywrist` (Kotlin namespace `com.example.jellywrist`) [VERIFIED: local source tree, `DEC-017`, `DEC-019`].
+3. **Authentication, Room database, sync, download, and playback are implemented** (detailed below) [VERIFIED: local source tree, `CHANGELOG.md`].
 
 ## Verified stack and dependencies
-[VERIFIED: `gradle/libs.versions.toml`, `settings.gradle.kts`, `app/build.gradle.kts`, `core/build.gradle.kts`, `mobile/build.gradle.kts`]
+[VERIFIED: `gradle/libs.versions.toml`, `settings.gradle.kts`, `app/build.gradle.kts`]
 
 | Component | Version / Detail |
 |---|---|
@@ -33,18 +31,16 @@ The public repository starts at the `0.0.1` release state: a single reviewed roo
 | Horologist | 0.7.15 |
 | WorkManager | 2.12.0 |
 | DataStore | 1.3.0 |
-| Jellyfin SDK | 1.8.12 (OkHttp 5.5.1) |
-| Serialization | kotlinx.serialization.json 1.13.0 (wire protocol) |
-| Companion transport | Google Play services Wearable 20.0.1 (Data Layer) |
+| Jellyfin SDK | 1.8.12 (GNU LGPL-3.0; OkHttp 5.5.1) |
 | Coil | 3.6.3 |
 | compileSdk | 37 (CI provisions `platforms;android-37.0` via absolute-path sdkmanager) |
-| minSdk | 34 for `:app` (Wear OS 5+); 26 for `:core` and `:mobile` |
+| minSdk | 34 (Wear OS 5+) |
 | targetSdk | 36 |
 | JVM target | 17 |
-| Modules | `:app`, `:core`, `:mobile` |
-| Source namespaces | `com.example.jellywrist`, `com.example.jellywrist.core`, `com.example.jellywrist.mobile` |
-| Published application ID | `com.example.jellywrist` in both app modules (DEC-016; the same ID and signing key are required by the Wearable Data Layer) |
-| Version | 0.0.1 / versionCode 1 in `:app` and `:mobile` |
+| Modules | `:app` (single module, `DEC-018`) |
+| Source namespace | `com.example.jellywrist` |
+| Published application ID | `com.leophir.jellywrist` (`DEC-019`) |
+| Version | 1.0.0 / versionCode 1 (`DEC-019`) |
 | Version catalog | `gradle/libs.versions.toml` — mandatory, never hardcode versions |
 
 Every dependency and plugin version is declared in the version catalog; no build script hardcodes a version.
@@ -52,10 +48,9 @@ Every dependency and plugin version is declared in the version catalog; no build
 ## Current architecture reality
 - **Room database exists** — `JellyDatabase` (name `jellywrist.db`, version 2) defines six entities (`ServerEntity`, `AccountEntity`, `CollectionEntity`, `TrackEntity`, `CollectionTrackEntity`, `SyncLogEntity`) and six DAOs (`ServerDao`, `AccountDao`, `CollectionDao`, `TrackDao`, `CollectionTrackDao`, `SyncLogDao`). `exportSchema = true` writes JSON schemas under `app/schemas`, wired as androidTest assets for `MigrationTestHelper`; `MIGRATION_1_2` adds `collections.localOnly` for local collections (REQ-012 / DEC-009) [VERIFIED: `app/src/main/java/com/example/jellywrist/data/db/`, `app/schemas/`, `app/src/androidTest/.../MigrationTest.kt`].
 - **Jellyfin network layer exists** — the official Jellyfin SDK behind `JellyfinBackend`; `ServerRepository` (UDP 7359 discovery, `GET /System/Info/Public` validation), `UrlNormalizer`, a TLS layer with opt-in certificate pinning (`CertificateFetcher`, `PinningTrustManager`, `PinRegistry`), and `JellyDataSource` adapting OkHttp 5 to Media3. No global TLS bypass [VERIFIED: `core/src/main/...`, `app/src/main/java/com/example/jellywrist/data/net/`, DEC-006].
-- **Authentication exists** — Quick Connect is the implemented sign-in path in both apps: `AuthRepository` initiates a code, polls state (2 s cadence, 5 min budget), exchanges the approved secret for a token, and persists the session only in `EncryptedSharedPreferences` backed by the Android Keystore. The token is never stored in Room or logged. During watch provisioning the phone approves the watch's Quick Connect code over the Data Layer [VERIFIED: `AuthRepository.kt`, `TokenStore.kt`, `MobileOnboardingViewModel.kt`, `WatchSetupController.kt`, `CHANGELOG.md`]. *DEC-002's `AuthenticateByName` password fallback was later removed by DEC-010 (Quick Connect only); no credential UI or implementation remains, and a server without Quick Connect gets an explicit retry state.*
-- **Sync, download, and playback exist** — `SyncEngine` runs the diff → budget → enqueue/remove/log pipeline over the pure `SyncPlan`, `BudgetPlanner`, and `SyncStateReconciler`; `ReconWorker` and `SyncScheduler` schedule periodic passes (charging + unmetered constraints, configurable 6–168 h, default 24 h) and manual expedited passes with Horologist Wi-Fi acquisition and consent. `JellyDownloadService` extends Media3 `DownloadService` (`dataSync` foreground service, `WorkManagerScheduler` re-arm, Range-resumable downloads, PAUSED state, DEC-005). `JellyPlaybackService` is a Media3 `MediaSessionService` with a cache-only ExoPlayer (no streaming), audio offload, a Bluetooth speaker guard, and a persisted queue [VERIFIED: `app/src/main/java/com/example/jellywrist/sync/`, `download/`, `playback/`, `network/`].
-- **Companion protocol exists** — versioned Wearable Data Layer paths under `/jellywrist/*/v1` (`WirePaths`) carry setup, status, pin/unpin, and sync-now messages; the watch advertises the `jellywrist_watch` capability [VERIFIED: `core/src/main/.../wire/Wire.kt`, `app/.../companion/`, `mobile/.../datalayer/`].
-- **Settings and Wear extras exist** — DataStore-backed settings (quota, charging/unmetered constraints, periodicity, pinned certificate), sync log, factory reset, and a "Resume playback" Tile [VERIFIED: `SettingsRepository.kt`, `LocalDataReset.kt`, `JellyTile.kt`].
+- **Authentication exists** — Quick Connect is the sole sign-in path (`DEC-010`): `AuthRepository` initiates a code, polls state (2 s cadence, 5 min budget, 20 s transport-failure grace), exchanges the approved secret for a token, and persists the session only in `EncryptedSharedPreferences` backed by the Android Keystore (`TokenStore.kt`). The token is never stored in Room or logged.
+- **Sync, download, and playback exist** — `SyncEngine` runs the diff → budget → enqueue/remove/log pipeline over `SyncPlan`, `BudgetPlanner`, and `SyncStateReconciler`; `ReconWorker` and `SyncScheduler` schedule periodic passes (charging + unmetered constraints, configurable 6–168 h, default 24 h) and manual expedited passes with Horologist Wi-Fi acquisition and consent. `JellyDownloadService` extends Media3 `DownloadService` (`dataSync` foreground service, `WorkManagerScheduler` re-arm, Range-resumable downloads, PAUSED state, DEC-005). `JellyPlaybackService` is a Media3 `MediaSessionService` with a cache-only ExoPlayer (no streaming), audio offload, a Bluetooth speaker guard, and a persisted queue preserving `lastCollectionId` [VERIFIED: `app/src/main/java/com/example/jellywrist/sync/`, `download/`, `playback/`, `network/`].
+- **Settings, licensing, and Wear extras exist** — DataStore-backed settings (quota, charging/unmetered constraints, periodicity, pinned certificate), sync log, open-source licenses screen (`SettingsLicensesScreen`), factory reset, and a "Resume playback" Tile [VERIFIED: `SettingsRepository.kt`, `SettingsLicensesScreen.kt`, `LocalDataReset.kt`, `JellyTile.kt`].
 - **UI status** — the watch UI implements the Watch Launcher Hub redesign (**DEC-017**, 2026-12-15), designed independently of the unapproved `DEC-014` proposal (now superseded). Most scrollable screens use `WatchScreenColumn` (`ScreenScaffold` `contentPadding` + `TransformingLazyColumn` with rotary scroll and `key`/`contentType`); the player uses a separate scrollable layout and consumes crown events for volume (see `07_KNOWN_GAPS.md`). The redesign also uses `@Immutable` UI state models, bounded list windows (`40` browse collections, `30` detail tracks, `15` active + `5` waiting/error sync rows, `10` random-mix previews, `10` sync log entries), `NowPlayingPill` on all drilldown screens plus notification/Tile deep links to `player`/`sync`, `ErrorMapper` classified errors, Coil `16 MiB` memory cache + `64 MiB` disk cache, and a `<= 200`-track random mix with selected-playlist budget priority in `SyncEngine` [VERIFIED: `specs/DECISION_LOG.md`, `app/src/main/java/com/example/jellywrist/ui/`, `sync/SyncEngine.kt`].
 
 ## Data ownership and lifecycle
@@ -67,15 +62,15 @@ Every dependency and plugin version is declared in the version catalog; no build
 
 ## Delivery and operations reality
 - **DEC-017 review, 2026-12-15:** At source commit `c2ab7eb`, local `lintDebug`, `assembleDebug`, `testDebugUnitTest`, `assembleRelease`, and `:app:assembleDebugAndroidTest` passed (311 JVM tests, no failures or errors). On a physical Wear watch (API 36), the complete instrumented suite returned `OK (17 tests)` and a cold activity launch returned `Status: ok`. This does not establish signed-in navigation, notification/Tile deep links, crown ergonomics, or end-to-end downloads and offline playback. Review findings remain open in `07_KNOWN_GAPS.md`.
-- **CI (REQ-011)**: GitHub Actions workflow `.github/workflows/android.yml` runs on pushes to `main` and on pull requests. It runs the public-hygiene scan, sets up Java 17 and Gradle, provisions and caches Android SDK `platforms;android-37.0` through the absolute-path `sdkmanager`, then runs `./gradlew lintDebug`, `./gradlew assembleDebug testDebugUnitTest`, and `./gradlew assembleRelease`. Only pushes to `main` upload the four watch/mobile debug/release APK artifacts, each with `retention-days: 7`; pull requests run all build/test/lint steps without uploading APKs. Permissions are `contents: read`, actions are pinned to immutable SHAs, and concurrency groups cancel superseded PR runs only [VERIFIED: workflow file].
-- **Test suites**: JVM unit suites exist in all three modules — `:core` (server discovery/normalization, auth and session cache, certificate pinning, wire protocol and status-size cap), `:app` (sync plan/budget/engine/reconciler, download mapping/queue/resume, network policy, keep-on-watch, library repository, companion handlers, UI/onboarding), and `:mobile` (watch setup controller/listener, status repository, catalog repository, browse/home/onboarding ViewModels). Instrumented suites cover the Room v1→v2 migration and the encrypted token store on the Android Keystore [VERIFIED: `app/src/test`, `core/src/test`, `mobile/src/test`, `app/src/androidTest`].
+- **CI (REQ-011)**: GitHub Actions workflow `.github/workflows/android.yml` runs on pushes to `main` and on pull requests. It runs the public-hygiene scan, sets up Java 17 and Gradle, provisions and caches Android SDK `platforms;android-37.0` through the absolute-path `sdkmanager`, then runs `./gradlew lintDebug`, `./gradlew assembleDebug testDebugUnitTest`, and `./gradlew assembleRelease bundleRelease`. Only pushes to `main` upload the watch debug/release APK artifacts (`retention-days: 7`); pull requests run all build/test/lint steps without uploading APKs. Permissions are `contents: read`, actions are pinned to immutable SHAs, and concurrency groups cancel superseded PR runs only [VERIFIED: workflow file].
+- **Test suites**: JVM unit suites in `:app` cover server discovery/normalization, auth and session cache, TLS certificate fetching/pinning + OkHttp hostname verification, `JellyDataSource` HTTP Range resume, sync plan/budget/engine/reconciler, download mapping/queue/resume, network policy, keep-on-watch, library repository, local data reset, Tile subtitle resolution, deep-link guard, and UI ViewModels. Instrumented suites cover the Room v1→v2 migration, `CollectionTrackDao.observeStateCounts()` SQL aggregation, the encrypted token store on the Android Keystore, and Wear Compose screen rendering [VERIFIED: `app/src/test`, `app/src/androidTest`].
 - **First public release**: version `0.0.1` (versionCode 1), MIT licensed, from the single reviewed root commit. No signed release or store listing has been published [VERIFIED: module build files, `LICENSE`, `specs/09_PUBLIC_RELEASE_AUDIT.md`].
 - **No crash reporting, analytics, or monitoring** is instrumented [VERIFIED: source tree scan].
 - **Only the Android CI workflow is published**; earlier agent workflows were removed before publication [VERIFIED: `.github/workflows/` listing, `specs/09_PUBLIC_RELEASE_AUDIT.md`].
 - **Verified commands** (from `AGENTS.md`, consistent with CI): `.\gradlew.bat assembleDebug`, `.\gradlew.bat testDebugUnitTest`, `.\gradlew.bat lint`, `.\gradlew.bat connectedDebugAndroidTest` (requires a Wear OS emulator or watch), `.\gradlew.bat installDebug`.
 
 ## Constraints
-- **Watch standalone, optional companion** — the watch must never *require* a paired phone (`com.google.android.wearable.standalone=true`, `android.hardware.type.watch`); the `:mobile` companion is optional (DEC-013). REQ-001 [LOCKED] [VERIFIED: `AndroidManifest.xml`, DEC-013].
+- **Watch standalone (DEC-018)** — single-module `:app` Wear OS watch app (`com.google.android.wearable.standalone=true`, `android.hardware.type.watch`, `minSdk = 34`); no phone companion app. REQ-001 [LOCKED].
 - **English documentation convention** — specs, PLAN.md, CHANGELOG.md, and KDoc are written in English; code identifiers are English. `AGENTS.md` [VERIFIED: `AGENTS.md`].
 - **Version catalog rule** — all dependency/plugin versions live in `gradle/libs.versions.toml`; hardcoding versions in build scripts is forbidden. `AGENTS.md` [VERIFIED: `gradle/libs.versions.toml` usage].
 - **compileSdk 37 CI gotcha** — CI must provision `platforms;android-37.0` via absolute-path sdkmanager because that SDK package is not preinstalled on GitHub runners. `AGENTS.md` [VERIFIED: workflow file].
@@ -87,8 +82,7 @@ Every dependency and plugin version is declared in the version catalog; no build
 
 ## Behaviour or assets that must not be damaged
 - **Room schema and migrations** — the exported schemas, `JellyDatabase` version 2, and `MIGRATION_1_2` must not be lost or regressed; migration tests read the exported JSON [VERIFIED: `JellyDatabase.kt`, `app/schemas/`, REQ-012].
-- **Stable identifiers** — the `applicationId` `com.example.jellywrist`, database name, encrypted preferences file, DataStore names, and WorkManager tags are compatibility identifiers for this release line; changing them loses local state or breaks phone↔watch delivery (DEC-016, DEC-013) [VERIFIED: module build files, DECISION_LOG.md].
-- **Wire protocol compatibility** — DTOs and versioned `/jellywrist/*/v1` paths must stay compatible; an incompatible payload change requires a new path version, because both apps ship independently (DEC-013) [VERIFIED: `Wire.kt`].
+- **Stable identifiers** — the Play Store `applicationId` `com.leophir.jellywrist` (`DEC-019`), Room database name `jellywrist.db`, encrypted preferences `jellywrist_auth.xml`, DataStore names, and WorkManager tags (`DEC-016`) are compatibility identifiers for the `1.0.0` release line.
 - **Encrypted token handling** — no secret may reach Room, plain preferences, or logs (REQ-005) [VERIFIED: `TokenStore.kt`].
 - **Sync refcount and purge semantics** — a track may only be deleted when it belongs to no pinned collection, and local-only collections reconcile by identity (REQ-006) [VERIFIED: `CollectionTrackDao.orphanTrackIds`, `SyncEngine.kt`].
 - **PLAN.md** — the unified architecture plan remains the detailed design reference; decisions lifted from it into `DECISION_LOG.md` are preserved there [VERIFIED: `AGENTS.md`].
@@ -98,7 +92,7 @@ Every dependency and plugin version is declared in the version catalog; no build
 ## Non-goals
 From PLAN.md §1.3 ("out of scope v1"):
 - Live streaming (no server-side transcoding pipeline) [VERIFIED: PLAN.md §1.3, DEC-004].
-- A *required* phone companion: the phone app is optional and the watch remains fully standalone (DEC-013 supersedes the earlier "no phone companion" exclusion) [VERIFIED: DEC-013].
+- Phone companion app: retired by `DEC-018` (watch remains 100% standalone).
 - Multi-user / multi-server profiles in v1 (single server/account) [VERIFIED: PLAN.md §1.3].
 - Video playback on the watch [VERIFIED: PLAN.md §1.3].
 

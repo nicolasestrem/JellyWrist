@@ -3,7 +3,6 @@ package com.example.jellywrist.ui.screens.settings
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.jellywrist.companion.CompanionSetupCoordinator
 import com.example.jellywrist.data.db.ServerDao
 import com.example.jellywrist.data.db.ServerEntity
 import com.example.jellywrist.data.db.SyncLogDao
@@ -28,7 +27,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapLatest
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
@@ -85,7 +83,6 @@ class SettingsViewModel internal constructor(
         authRepository: AuthRepository,
         syncScheduler: SyncScheduler,
         localDataReset: LocalDataReset,
-        companionSetupCoordinator: CompanionSetupCoordinator,
     ) : this(
         settingsRepository = settingsRepository,
         deviceStorage = deviceStorage,
@@ -95,16 +92,13 @@ class SettingsViewModel internal constructor(
         serverFlow = serverDao.observeCurrent(),
         userNameProvider = { authRepository.currentSession()?.userName },
         schedulePeriodicAction = { syncScheduler.schedulePeriodic() },
-        factoryResetAction = {
-            companionSetupCoordinator.reset { localDataReset.factoryReset() }
-        },
+        factoryResetAction = { localDataReset.factoryReset() },
     )
 
     private val _signingOut = MutableStateFlow(false)
 
     private val storageMetricsFlow: Flow<StorageMetrics> = storedBytesFlow
         .distinctUntilChanged()
-        .onStart { emit(0L) }
         .mapLatest { stored ->
             val downloaderUsed = runCatching { trackDownloader.usedBytes() }.getOrDefault(stored)
             StorageMetrics(

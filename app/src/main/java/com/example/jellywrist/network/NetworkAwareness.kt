@@ -26,21 +26,22 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Observation reseau et pilotage de la file de telechargement (PLAN.md §8 tache 12).
+ * Network observation and download queue orchestration (PLAN.md §8 task 12).
  *
- * S'appuie sur Horologist `network-awareness` (REQ-007) :
- * - [NetworkRepository] observe les reseaux reels de la montre (Wi-Fi / cell / proxy BT) ;
- * - [HighBandwidthNetworkMediator] **acquiert explicitement** le Wi-Fi pour la sync
- *   manuelle — indispensable : Wear OS n'allume pas le Wi-Fi spontanement et laisserait
- *   la sync ramper sur le proxy Bluetooth du telephone (PLAN.md §4.3).
+ * Built on Horologist `network-awareness` (REQ-007):
+ * - [NetworkRepository] observes the watch's active networks (Wi-Fi / cell / BT proxy);
+ * - [HighBandwidthNetworkMediator] **explicitly acquires** Wi-Fi for manual sync —
+ *   essential because Wear OS does not turn on Wi-Fi spontaneously and would otherwise
+ *   let sync crawl over the phone's Bluetooth proxy (PLAN.md §4.3).
  *
- * Les transitions sont traduites par [NetworkPolicy] (pur, teste sur JVM) puis appliquees
- * au port [TrackDownloader] : pause sans perte d'etat, reprise par Range (DEC-005).
+ * Transitions are translated by [NetworkPolicy] (pure, JVM-tested) and applied to
+ * [TrackDownloader]: lossless pause and HTTP Range resume (DEC-005).
  */
 @Singleton
 class NetworkAwareness @Inject constructor(
@@ -60,14 +61,14 @@ class NetworkAwareness @Inject constructor(
 
     private val _isUnmetered = MutableStateFlow(false)
 
-    /** `true` quand le reseau actif est non facture (Wi-Fi). Consomme par l'UI Downloads. */
+    /** `true` when the active network is unmetered (Wi-Fi). Consumed by the Sync UI. */
     val isUnmetered: StateFlow<Boolean> = _isUnmetered.asStateFlow()
 
-    /** Derniere action appliquee — l'UI l'affiche. */
+    /** Last applied policy action, exposed for diagnostics/UI. */
     private val _lastAction = MutableStateFlow(NetworkPolicy.Action.CONTINUE)
     val lastAction: StateFlow<NetworkPolicy.Action> = _lastAction.asStateFlow()
 
-    // -- Etats de batterie et reglages, mis a jour par les flux ci-dessous -----------
+    // -- Battery and settings state, updated by the flows below ----------------------
 
     private val _isCharging = MutableStateFlow(false)
 
@@ -86,15 +87,15 @@ class NetworkAwareness @Inject constructor(
     private val _unmeteredOnly = MutableStateFlow(true)
     private val _batteryLevel = MutableStateFlow(100)
 
-    /** Premiere emission reseau : un faux->faux ne doit pas laisser Media3 reprendre
-     *  sur reseau facture (bug #4 du bot review). */
+    /** First network emission: a false->false transition must not let Media3 resume
+     *  on a metered network. */
     private var firstNetworkEmission = true
 
-    /** Demarre l'observation ; idempotent via [started]. Appele au demarrage de l'app. */
+    /** Starts observation; idempotent via [started]. Called at app startup. */
     fun start() {
         if (!started.compareAndSet(false, true)) return
 
-        // ── Observation reseau ──────────────────────────────────────────────
+        // ── Network observation ─────────────────────────────────────────────
 
         networkRepository.networkStatus
             .map { networks ->
@@ -116,7 +117,7 @@ class NetworkAwareness @Inject constructor(
                         manualRequested = false,
                     )
                 }
-                // Respect du reglage "Wi-Fi uniquement" (bug #12, round 2)
+                // Honor the "Wi-Fi only" setting
                 val action = if (!_unmeteredOnly.value &&
                     (raw == NetworkPolicy.Action.PAUSE_DOWNLOADS ||
                      raw == NetworkPolicy.Action.RESUME_DOWNLOADS)) {
@@ -133,13 +134,13 @@ class NetworkAwareness @Inject constructor(
             val wasOnly = _unmeteredOnly.value
             _requiresCharging.value = requires
             _unmeteredOnly.value = unmeteredOnly
-            // Transition "Wi-Fi uniquement" desactivee alors que le reseau est facture :
-            // reprendre les telechargements (bug #12 round 2 — le reglage changeait sans effet)
+            // "Wi-Fi only" turned off while on a metered network: resume downloads
+            // immediately so toggling the setting takes effect without waiting.
             if (wasOnly && !unmeteredOnly && !_isUnmetered.value) {
                 apply(NetworkPolicy.Action.RESUME_DOWNLOADS)
             }
         }.launchIn(appScope)
-        // ── Protection batterie + contrainte de charge (bug #5, round 1) ────
+        // ── Battery protection + charging constraint ────────────────────────
 
         combine(
             observeCharging().distinctUntilChanged(),
@@ -160,12 +161,16 @@ class NetworkAwareness @Inject constructor(
 
         // A manual pass owns the queue until it has drained. Any snapshot with nothing left
         // to download means the run is over and the ordinary constraints apply again.
-        downloader.get().observeProgress()
-            .onEach { inFlight -> if (inFlight.isEmpty()) _manualRunActive.value = false }
-            .launchIn(appScope)
+        // Resolve [downloader] off the main thread so Application.onCreate never initializes
+        // Media3 DownloadManager / SimpleCache synchronously.
+        appScope.launch {
+            downloader.get().observeProgress().collect { inFlight ->
+                if (inFlight.isEmpty()) _manualRunActive.value = false
+            }
+        }
     }
 
-    // ── Observateurs ─────────────────────────────────────────────────────────
+    // ── Observers ───────────────────────────────────────────────────────────
 
     private fun observeCharging(): Flow<Boolean> = callbackFlow {
         val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
@@ -185,10 +190,10 @@ class NetworkAwareness @Inject constructor(
         awaitClose { context.unregisterReceiver(receiver) }
     }
 
-    // ── API publique ─────────────────────────────────────────────────────────
+    // ── Public API ──────────────────────────────────────────────────────────
 
-    /** Reveil explicite de la file — utilise par le worker quand l'utilisateur
-     *  a consenti au reseau facture (REQ-007). Appele AVANT executeSync(). */
+    /** Explicitly wakes the download queue when the user authorized manual sync
+     *  (REQ-007). Called BEFORE executeSync(). */
     suspend fun resumeDownloads() {
         // The user authorised this pass: the charging constraint must not undo it.
         _manualRunActive.value = true
@@ -222,15 +227,15 @@ class NetworkAwareness @Inject constructor(
         }
     }
 
-    /** REQ-007 : avertissement batterie avant sync manuelle (bug #10, round 2).
-     *  Seuil a 20 % — en dessous, une sync de plusieurs Go risque d'epuiser la montre. */
+    /** REQ-007: battery warning before manual sync.
+     *  20% threshold — below this, a multi-GB sync risks draining the watch. */
     override fun shouldWarnBeforeManualSync(): Boolean =
         !_isCharging.value && _batteryLevel.value < 20
 
     override fun isUnmetered(): Boolean = _isUnmetered.value
 
     /**
-     * Execute [block] sous **acquisition explicite du Wi-Fi** (sync manuelle, PLAN.md §4.3).
+     * Runs [block] under **explicit Wi-Fi acquisition** (manual sync, PLAN.md §4.3).
      */
     suspend fun <T> withHighBandwidth(block: suspend (granted: Boolean) -> T): T =
         highBandwidthMediator.requestHighBandwidthNetwork(HighBandwidthRequest.Wifi).use { lease ->
@@ -238,12 +243,12 @@ class NetworkAwareness @Inject constructor(
             block(granted)
         }
 
-    // ── Interne ──────────────────────────────────────────────────────────────
+    // ── Internal ────────────────────────────────────────────────────────────
 
     private suspend fun apply(action: NetworkPolicy.Action) {
         _lastAction.value = action
-        // Garde batterie : une reprise declenchee par le reseau (Wi-Fi->BT->Wi-Fi)
-        // ne doit pas contourner la contrainte de charge (2e avis du bot review)
+        // Battery guard: a network-triggered resume (Wi-Fi->BT->Wi-Fi) must not
+        // bypass the charging constraint.
         val effective = when {
             action == NetworkPolicy.Action.RESUME_DOWNLOADS
                 && _requiresCharging.value

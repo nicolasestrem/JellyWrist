@@ -20,10 +20,4 @@
     <issue id="TrustAllX509TrustManager" severity="informational" />
     <issue id="InsecureBaseConfiguration" severity="informational" />
     <issue id="ExportedService" severity="informational" />
-    <!--
-      UnusedResources: wear.xml declares the "jellywrist_watch" capability consumed
-      by the Wear OS framework (CapabilityClient) — no Kotlin reference, but the
-      resource is required for Data Layer discovery (companion protocol, DEC-013).
-    -->
-    <issue id="UnusedResources" severity="informational" />
 </lint>

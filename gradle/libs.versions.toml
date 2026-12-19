@@ -27,12 +27,8 @@ datastore = "1.3.0"
 coil = "3.6.3"
 wearTiles = "1.6.2"
 wearProtolayout = "1.4.2"
-wearOngoing = "1.1.1"
 coreKtx = "1.19.0"
 turbine = "1.2.1"
-playServicesWearable = "20.0.1"
-navigationCompose = "2.10.2"
-kotlinxSerializationJson = "1.13.0"   # aligned with the version resolved by the Jellyfin SDK (verified: app:dependencyInsight)
 
 [libraries]
 kotlin-gradle-plugin = { group = "org.jetbrains.kotlin", name = "kotlin-gradle-plugin", version.ref = "kotlin" }
@@ -75,7 +71,6 @@ room-testing = { group = "androidx.room", name = "room-testing", version.ref = "
 # Media3 — download engine (DownloadManager/Cache) and playback (ExoPlayer/MediaSession).
 media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", version.ref = "media3" }
 media3-session = { group = "androidx.media3", name = "media3-session", version.ref = "media3" }
-media3-datasource-okhttp = { group = "androidx.media3", name = "media3-datasource-okhttp", version.ref = "media3" }
 media3-exoplayer-workmanager = { group = "androidx.media3", name = "media3-exoplayer-workmanager", version.ref = "media3" }
 
 # Horologist — Wear OS building blocks not worth re-implementing (audio offload, speaker guard,
@@ -99,26 +94,15 @@ androidx-datastore-preferences = { group = "androidx.datastore", name = "datasto
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
 coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", version.ref = "coil" }
 
-# Wear OS extras — "Resume playback" Tile and Ongoing Activity.
+# Wear OS extras — "Resume playback" Tile.
 wear-tiles = { group = "androidx.wear.tiles", name = "tiles", version.ref = "wearTiles" }
 wear-protolayout = { group = "androidx.wear.protolayout", name = "protolayout", version.ref = "wearProtolayout" }
 wear-protolayout-material3 = { group = "androidx.wear.protolayout", name = "protolayout-material3", version.ref = "wearProtolayout" }
-wear-ongoing = { group = "androidx.wear", name = "wear-ongoing", version.ref = "wearOngoing" }
 
 turbine = { group = "app.cash.turbine", name = "turbine", version.ref = "turbine" }
-# ── Companion modules (:core + :mobile) ─────────────────────────────────────────────
-# play-services-wearable : Wearable Data Layer (MessageClient/CapabilityClient).
-play-services-wearable = { group = "com.google.android.gms", name = "play-services-wearable", version.ref = "playServicesWearable" }
-kotlinx-coroutines-play-services = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-play-services", version.ref = "coroutines" }
-kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerializationJson" }
-androidx-navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigationCompose" }
-# Material3 phone (the watch uses wear.compose) — version provided by the Compose BOM.
-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
-android-library = { id = "com.android.library", version.ref = "agp" }
-kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
