@@ -40,6 +40,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   consent-before-mutation.
 
 ### Changed
+- **Sync conditions are opt-in (`DEC-021`)**: "Only while charging" and "Wi-Fi only" are off by default.
+  Choices already saved are kept. Turning "Only while charging" off resumes paused downloads at once,
+  and the download service no longer starts when nothing is left to download.
 - **Play Store package identity & release hardening (`DEC-019`)**: updated `applicationId` to
   `com.leophir.jellywrist` (`versionName = "1.0.0"`, preserving source namespace
   `com.example.jellywrist`), disabled Android Auto Backup / device-transfer extraction

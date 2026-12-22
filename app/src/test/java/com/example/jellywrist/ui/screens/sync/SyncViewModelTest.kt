@@ -50,7 +50,10 @@ class SyncViewModelTest {
         trackDao = FakeTrackDao()
         progressFlow = MutableStateFlow(emptyList())
         deviceStorage = CountingDeviceStorage()
-        settingsFlow = MutableStateFlow(SyncSettings.DEFAULT)
+        settingsFlow = MutableStateFlow(
+            // Both conditions on, so the "waiting for" states can be reached.
+            SyncSettings.DEFAULT.copy(requiresCharging = true, unmeteredOnly = true),
+        )
         syncStateFlow = MutableStateFlow(SyncState.IDLE)
         syncBlockerFlow = MutableStateFlow(null)
         isUnmeteredFlow = MutableStateFlow(true)

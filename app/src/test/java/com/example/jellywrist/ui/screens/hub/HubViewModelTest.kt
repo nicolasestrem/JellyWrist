@@ -49,7 +49,10 @@ class HubViewModelTest {
         collectionDao = FakeCollectionDao()
         trackDao = FakeTrackDao()
         collectionTrackDao = FakeCollectionTrackDao(collectionDao, trackDao)
-        settingsFlow = MutableStateFlow(SyncSettings.DEFAULT)
+        settingsFlow = MutableStateFlow(
+            // Both conditions on, so the "waiting for" states can be reached.
+            SyncSettings.DEFAULT.copy(requiresCharging = true, unmeteredOnly = true),
+        )
         syncStateFlow = MutableStateFlow(SyncState.IDLE)
         syncBlockerFlow = MutableStateFlow(null)
         isUnmeteredFlow = MutableStateFlow(true)

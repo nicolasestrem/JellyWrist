@@ -89,11 +89,15 @@ class DownloadQueueController @Inject constructor(
      *
      * Resuming only clears the manager's paused flag; with no running service nothing
      * progresses, and the service may well be gone (FGS cap, process death). The start is best
-     * effort for the same reason as in [enqueue].
+     * effort for the same reason as in [enqueue], and skipped when nothing is left to download.
      */
     suspend fun resume(): Boolean {
         runCatching { queue.resume() }
             .onFailure { SyncTrace.w("resume failed", it) }
+        val pending = runCatching { queue.hasPendingDownloads() }
+            .onFailure { SyncTrace.w("could not read the download index", it) }
+            .getOrDefault(true) // on doubt, start: an idle service stops by itself
+        if (!pending) return true
         return runCatching { queue.startForegroundService() }
             .onFailure { SyncTrace.w("download service refused to start on resume", it) }
             .isSuccess

@@ -322,3 +322,17 @@
 - Supersedes: `DEC-017`'s `44.dp` pill height.
 - Superseded by: —
 - Evidence/links: https://developer.android.com/docs/quality-guidelines/wear-app-quality ; https://developer.android.com/training/wearables/notifications/ongoing-activity
+
+## DEC-021 — Charging and Wi-Fi conditions are off by default
+- Date: 2026-12-22
+- Status: **LOCKED**
+- Owner/approver: nicolasestrem
+- Context: Automatic syncs required the charger and Wi-Fi unless the user turned both settings off.
+- Decision: "Only while charging" and "Wi-Fi only" stay available in Settings and are off by default. Automatic syncs only need a network connection.
+- Rationale: Owner request (2026-12-22).
+- Consequences/trade-offs: Automatic syncs can now use the battery, the phone's slow Bluetooth connection, or mobile data on an LTE watch. Manual syncs still ask before using a low battery or a metered network.
+- Requirements/components affected: REQ-007; `SyncSettings`, `NetworkAwareness`, `DownloadQueueController`, `SyncScheduler` constraints.
+- Compatibility or migration impact: A value the user has saved is kept. An install where a setting was never touched takes the new default.
+- Supersedes: the default constraints of REQ-007.
+- Superseded by: —
+- Evidence/links: Owner request "remove charge and wifi on by default" (2026-12-22).

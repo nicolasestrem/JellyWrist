@@ -36,8 +36,8 @@ interface SyncPreconditions {
  * Three call sites wanted it and each did something different: the random-mix picker and the
  * downloads screen each spelled the battery-then-network ladder out by hand, while pinning a
  * collection skipped it and called [SyncControl.scheduleAutomaticOneShot] instead. That last
- * one is the reason "Sync to watch" looked broken: an automatic pass carries the REQ-007
- * defaults, charger **and** unmetered Wi-Fi, so the request sat in WorkManager until the
+ * one is the reason "Sync to watch" looked broken: an automatic pass carries the
+ * conditions set by the user, then charger **and** unmetered Wi-Fi by default, so the request sat in WorkManager until the
  * watch was next docked — with nothing on screen to say so.
  *
  * A manual pass lifts the charging constraint and asks about anything it would spend. This

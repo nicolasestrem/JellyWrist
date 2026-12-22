@@ -25,7 +25,7 @@ import javax.inject.Provider
  *   The default initializer is removed from the manifest: leaving it would create an
  *   instance with the standard factory before Hilt's factory is available.
  * - Starts network observation (pause/resume of downloads, PLAN.md §8 task 12).
- * - Arms periodic sync per settings (charging + Wi-Fi by default, REQ-007) — idempotent:
+ * - Arms periodic sync per settings (REQ-007, DEC-021) — idempotent:
  *   `ExistingPeriodicWorkPolicy.UPDATE`.
  * - Overrides the Coil image loader from `di/CoilModule` (shared OkHttp client: TLS policy
  *   DEC-006 + Jellyfin headers): implementing [SingletonImageLoader.Factory] is the only

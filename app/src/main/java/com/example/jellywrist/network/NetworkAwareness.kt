@@ -85,6 +85,9 @@ class NetworkAwareness @Inject constructor(
      * worker resumes downloads, cleared once the queue has drained.
      */
     private val _manualRunActive = MutableStateFlow(false)
+
+    // Strict until the stored settings are read, whatever their defaults: a user who asked for
+    // Wi-Fi only must not see a download start on another network in the meantime.
     private val _requiresCharging = MutableStateFlow(true)
     private val _unmeteredOnly = MutableStateFlow(true)
     private val _batteryLevel = MutableStateFlow(100)
@@ -137,11 +140,15 @@ class NetworkAwareness @Inject constructor(
             settingsRepository.settings.map { it.unmeteredOnly },
         ) { requires, unmeteredOnly ->
             val wasOnly = _unmeteredOnly.value
+            val requiredCharging = _requiresCharging.value
             _requiresCharging.value = requires
             _unmeteredOnly.value = unmeteredOnly
-            // "Wi-Fi only" turned off while on a metered network: resume downloads
-            // immediately so toggling the setting takes effect without waiting.
-            if (wasOnly && !unmeteredOnly && !_isUnmetered.value) {
+            // A condition that may have paused the queue was turned off: resume downloads
+            // immediately so toggling the setting takes effect without waiting. [apply]
+            // still honours the other condition.
+            val wifiLifted = wasOnly && !unmeteredOnly && !_isUnmetered.value
+            val chargingLifted = requiredCharging && !requires
+            if (wifiLifted || chargingLifted) {
                 apply(NetworkPolicy.Action.RESUME_DOWNLOADS)
             }
         }.launchIn(appScope)
@@ -152,7 +159,6 @@ class NetworkAwareness @Inject constructor(
             settingsRepository.settings.map { it.requiresCharging },
         ) { charging, requires ->
             _isCharging.value = charging
-            _requiresCharging.value = requires
             // The deduplication in `withUndockGrace` is not cosmetic: ACTION_BATTERY_CHANGED
             // is broadcast constantly, and every single broadcast used to re-issue a pause.
             apply(

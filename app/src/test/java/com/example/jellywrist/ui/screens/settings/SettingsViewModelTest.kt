@@ -173,11 +173,11 @@ class SettingsViewModelTest {
             val usedCalls = trackDownloader.usedBytesCalls
 
             // Toggle settings and update sync log: storage metrics must NOT be re-queried.
-            vm.setRequiresCharging(false)
-            awaitMatching { !it.settings.requiresCharging }
+            vm.setRequiresCharging(true)
+            awaitMatching { it.settings.requiresCharging }
 
-            vm.setUnmeteredOnly(false)
-            awaitMatching { !it.settings.unmeteredOnly }
+            vm.setUnmeteredOnly(true)
+            awaitMatching { it.settings.unmeteredOnly }
 
             syncLogFlow.value = listOf(
                 SyncLogEntity(id = 1L, startedAtEpochMs = 1000L, outcome = SyncOutcome.SUCCESS, added = 2),

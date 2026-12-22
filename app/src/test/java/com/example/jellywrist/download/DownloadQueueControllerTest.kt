@@ -104,6 +104,23 @@ class DownloadQueueControllerTest {
     }
 
     @Test
+    fun `resuming an empty queue does not start the service`() = runTest {
+        assertTrue(controller.resume())
+
+        assertEquals(0, queue.startServiceCalls)
+    }
+
+    @Test
+    fun `resuming a queue with pending downloads starts the service`() = runTest {
+        trackDao.upsertAll(listOf(track("t1", TrackState.TO_DOWNLOAD)))
+        controller.enqueue(listOf("t1"))
+
+        assertTrue(controller.resume())
+
+        assertEquals("one start for the enqueue, one for the resume", 2, queue.startServiceCalls)
+    }
+
+    @Test
     fun `a refused removal does not throw and still resets Room state`() = runTest {
         trackDao.upsertAll(listOf(track("t1", TrackState.READY)))
         queue.removeFailure = IllegalStateException("background start not allowed")

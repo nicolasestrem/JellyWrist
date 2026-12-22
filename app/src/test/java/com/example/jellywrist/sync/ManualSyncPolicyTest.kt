@@ -119,6 +119,14 @@ class ManualSyncPolicyTest {
         assertEquals(NetworkType.UNMETERED, constraints.requiredNetworkType)
     }
 
+    @Test
+    fun `by default an automatic sync waits for neither the charger nor Wi-Fi`() {
+        val constraints = automaticSyncConstraints(SyncSettings.DEFAULT)
+
+        assertFalse(constraints.requiresCharging())
+        assertEquals(NetworkType.CONNECTED, constraints.requiredNetworkType)
+    }
+
     // ── Worker result mapping ───────────────────────────────────────────────
 
     @Test
