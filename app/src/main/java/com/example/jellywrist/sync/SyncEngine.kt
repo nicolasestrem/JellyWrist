@@ -303,9 +303,11 @@ class SyncEngine @Inject constructor(
             val settings = settingsRepository.settings.first()
             val usedBytes = downloader.usedBytes()
             val availableDisk = deviceStorage.availableBytes()
-            val quotaRemaining = settings.quotaBytes - usedBytes
-            val diskRemaining = availableDisk - DEFAULT_RESERVE_BYTES
-            val headroom = minOf(quotaRemaining, diskRemaining)
+            val headroom = computeHeadroomBytes(
+                quotaBytes = settings.quotaBytes,
+                alreadyUsedBytes = usedBytes,
+                availableDiskBytes = availableDisk,
+            )
 
             val budgetCapacity = BudgetCapacity(
                 freeBytes = headroom,

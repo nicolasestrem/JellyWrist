@@ -14,10 +14,10 @@ import com.example.jellywrist.download.TrackDownloader
 import com.example.jellywrist.network.NetworkAwareness
 import com.example.jellywrist.sync.ConsentPrompt
 import com.example.jellywrist.sync.KeepOnWatchCoordinator
+import com.example.jellywrist.sync.SyncBlockers
 import com.example.jellywrist.sync.SyncScheduler
 import com.example.jellywrist.sync.SyncState
 import com.example.jellywrist.ui.screens.hub.HubSyncStatus
-import com.example.jellywrist.wire.WireSyncBlockers
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -207,13 +207,13 @@ class SyncViewModel internal constructor(
         SyncState.PAUSED -> HubSyncStatus.PAUSED
         SyncState.FAILED -> HubSyncStatus.FAILED
         SyncState.QUEUED -> when (conditions.blocker) {
-            WireSyncBlockers.METERED_CONFIRMATION_REQUIRED -> HubSyncStatus.WAITING_WIFI
-            WireSyncBlockers.LOW_BATTERY_CONFIRMATION_REQUIRED -> HubSyncStatus.WAITING_CHARGER
+            SyncBlockers.METERED_CONFIRMATION_REQUIRED -> HubSyncStatus.WAITING_WIFI
+            SyncBlockers.LOW_BATTERY_CONFIRMATION_REQUIRED -> HubSyncStatus.WAITING_CHARGER
             else -> HubSyncStatus.QUEUED
         }
         SyncState.IDLE -> when {
-            conditions.blocker == WireSyncBlockers.METERED_CONFIRMATION_REQUIRED -> HubSyncStatus.WAITING_WIFI
-            conditions.blocker == WireSyncBlockers.LOW_BATTERY_CONFIRMATION_REQUIRED -> HubSyncStatus.WAITING_CHARGER
+            conditions.blocker == SyncBlockers.METERED_CONFIRMATION_REQUIRED -> HubSyncStatus.WAITING_WIFI
+            conditions.blocker == SyncBlockers.LOW_BATTERY_CONFIRMATION_REQUIRED -> HubSyncStatus.WAITING_CHARGER
             buckets.pendingBudget.isNotEmpty() -> HubSyncStatus.WAITING_SPACE
             buckets.active.isNotEmpty() && settings.unmeteredOnly && !conditions.isUnmetered ->
                 HubSyncStatus.WAITING_WIFI

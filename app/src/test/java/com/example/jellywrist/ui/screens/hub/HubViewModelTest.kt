@@ -12,8 +12,8 @@ import com.example.jellywrist.data.settings.SyncSettings
 import com.example.jellywrist.support.FakeCollectionDao
 import com.example.jellywrist.support.FakeCollectionTrackDao
 import com.example.jellywrist.support.FakeTrackDao
+import com.example.jellywrist.sync.SyncBlockers
 import com.example.jellywrist.sync.SyncState
-import com.example.jellywrist.wire.WireSyncBlockers
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -214,7 +214,7 @@ class HubViewModelTest {
 
             // Blocker surfaces even when queued.
             syncStateFlow.value = SyncState.QUEUED
-            syncBlockerFlow.value = WireSyncBlockers.METERED_CONFIRMATION_REQUIRED
+            syncBlockerFlow.value = SyncBlockers.METERED_CONFIRMATION_REQUIRED
             val blocked = awaitMatching { it.syncStatus == HubSyncStatus.WAITING_WIFI }
             assertEquals(HubSyncStatus.WAITING_WIFI, blocked.syncStatus)
 

@@ -198,7 +198,7 @@
 - Requirements/components affected: REQ-001 reworded from "never assumes a paired phone" to "never *requires* a paired phone; an optional companion may assist provisioning and remote management". New companion section in 03_MASTER_PRODUCTION_SPEC.
 - Compatibility or migration impact: Watch `applicationId`, Room database, encrypted preferences, DataStores, WorkManager names unchanged. Phone uses the same `applicationId` and signing key (Data Layer constraint). No data migration.
 - Supersedes: PLAN.md §1.3 exclusion "Phone companion app"; 03_MASTER_PRODUCTION_SPEC "No phone companion is required at any point"; 02_STRATEGIC_PLAN non-goal "Phone companion app".
-- Superseded by: none.
+- Superseded by: DEC-018 (2026-12-18 — `:mobile` companion and Wearable Data Layer removed; `:core` folded back into `:app`).
 - Note: the shared `applicationId` is now `com.example.jellywrist` per DEC-016; the same-package/same-signature requirement is unchanged.
 - Evidence/links: Owner approval "Build the companion app on the phone to go with the Wear OS app" (2026-08-11); `mobile/` module; `core/` module; `com.example.jellywrist.wire.Wire` protocol.
 
@@ -244,7 +244,7 @@
 - Requirements/components affected: application packaging, Room database name, encrypted preferences, DataStores, WorkManager identifiers, notification channel, backup rules, tests, release assets and documentation. No product requirement changes.
 - Compatibility or migration impact: No migration from pre-public builds (none exist). The `com.example.jellywrist` package and `jellywrist_*` identifiers become the stable identities from 0.0.1 onward.
 - Supersedes: DEC-012's applicationId retention and the legacy-identifier clause of DEC-015. The rest of DEC-012 (brand) and DEC-015 (version reset, history replacement, MIT license) remain in force.
-- Superseded by: —
+- Superseded by: DEC-019 (only the `applicationId = "com.example.jellywrist"` clause; all `jellywrist_*` persistence and scheduling identifiers and the `com.example.jellywrist` Kotlin source namespace remain in force).
 - Evidence/links: Owner statement "there are no users" (2026-11-20); `app/build.gradle.kts`, `mobile/build.gradle.kts`, `JellyDatabase.kt`, `TokenStore.kt`, `SettingsRepository.kt`, `QueueStore.kt`, `SyncScheduler.kt`, `JellyDownloadService.kt`, `auth_backup_rules.xml`; this 0.0.1 re-cut.
 
 ## DEC-017 — Watch Launcher Hub UI Redesign, Responsiveness Optimization & Capped Random-Songs Sync
@@ -268,3 +268,37 @@
 - Supersedes: `DEC-011`'s screen design and `DEC-014` (unapproved proposal). Preserves `DEC-011`'s Aurora design tokens, `DEC-012`/`DEC-016` identity, and `DEC-013` `:mobile` compatibility.
 - Superseded by: —
 - Evidence/links: `ui/nav/JellyNav.kt`, `ui/screens/hub/`, `ui/screens/browse/`, `ui/screens/random/`, `ui/screens/library/CollectionDetail*`, `ui/screens/sync/`, `ui/screens/settings/`, `ui/screens/player/PlayerScreen.kt`, `ui/error/ErrorMapper.kt`, `ui/components/WatchScaffold.kt`, `ui/components/NowPlayingPill.kt`, `di/CoilModule.kt`, `data/db/Daos.kt`, `data/repo/LibraryRepository.kt`, `sync/SyncEngine.kt`, `sync/KeepOnWatchCoordinator.kt`, `gradle/libs.versions.toml`.
+
+## DEC-018 — Retire `:mobile` phone companion & Wearable Data Layer; fold `:core` into `:app`
+- Date: 2026-12-18
+- Status: **LOCKED**
+- Owner/approver: nicolasestrem
+- Context: Preparing JellyWrist for open-source promotion under the MIT license and Google Play Store Wear OS publication. The `:mobile` phone companion introduced an extra APK to maintain/sign/publish, Wearable Data Layer transport surface, and a proprietary `com.google.android.gms:play-services-wearable` dependency, while the redesigned Watch Launcher Hub (`DEC-017`) plus Quick Connect (`DEC-010`) already deliver a complete standalone watch onboarding and library workflow. With `:mobile` removed, `:core` had only one consumer (`:app`) and forced an artificial `minSdk = 26` split package and duplicate KSP/Lint passes.
+- Decision: Completely remove the `:mobile` phone companion module, all watch-side Wearable Data Layer components (`app/.../companion/`, `CompanionListenerService`, `wear.xml`, `keep.xml`, `play-services-wearable`, `kotlinx-coroutines-play-services`), and the wire protocol (`Wire.kt`, `kotlinx-serialization-json` direct dependency). Fold the remaining `:core` authentication, Jellyfin SDK, and TLS pinning classes/resources/tests back into `:app`, restoring a single-module (`include(":app")`) standalone Wear OS architecture (`minSdk = 34`). Replace watch-internal blocker/collection constants previously borrowed from `Wire.kt` with watch-local `SyncBlockers` and `LibraryRepository.RANDOM_COLLECTION_ID = "local-random-songs"`.
+- Rationale: Eliminates dual-app Play Store release and maintenance complexity, removes the sole proprietary runtime SDK dependency (`play-services-wearable`), simplifies DI/build/CI to a single Gradle application module, and focuses 100% on the standalone Wear OS experience.
+- Alternatives considered: Keep `:mobile` (rejected by owner); delete `:mobile` and `Wire.kt` while keeping `:core` as a separate Android library module (rejected by owner — single consumer, split packages, unnecessary `minSdk = 26` and duplicate Hilt KSP/Lint overhead).
+- Consequences/trade-offs: Provisioning and collection pinning occur exclusively on the watch via Quick Connect and the Watch Launcher Hub UI. `GAP-016` (unverified companion discovery success paths) is closed by removal. CI builds and verifies `:app` (`assembleDebug`, `testDebugUnitTest`, `lintDebug`, `assembleRelease`, `bundleRelease`) and uploads watch APKs only.
+- Requirements/components affected: REQ-001 returns to pure standalone Wear OS watch scope (no companion app); `settings.gradle.kts`, `build.gradle.kts`, `gradle/libs.versions.toml`, `app/`, `.github/workflows/android.yml`, `/specs`, `README.md`, `PLAN.md`.
+- Compatibility or migration impact: No Room schema change (`JellyDatabase` remains v2). No public Play Store release existed yet.
+- Supersedes: DEC-013 in full, and the `:mobile` compatibility notes in DEC-016 and DEC-017.
+- Superseded by: —
+- Evidence/links: Owner approval (2026-12-18); `settings.gradle.kts`, `app/build.gradle.kts`, `app/src/main/AndroidManifest.xml`, `CHANGELOG.md`.
+
+## DEC-019 — Play Store `applicationId` cutover (`com.leophir.jellywrist`) & release compliance hardening
+- Date: 2026-12-18
+- Status: **LOCKED**
+- Owner/approver: nicolasestrem
+- Context: Google Play Console strictly rejects `com.example.*` package identifiers (`com.example.jellywrist` from `DEC-016`), flags non-throwing `X509TrustManager` implementations (`CertificateFetcher`) under `UnsafeTrustManager`, and requires explicit backup boundaries, LGPL-3.0/Apache-2.0 binary attribution notices (`org.jellyfin.sdk:jellyfin-core` is GNU LGPL-3.0), and a Privacy Policy.
+- Decision:
+  1. Set `applicationId = "com.leophir.jellywrist"` and `versionName = "1.0.0"` (`versionCode = 1`) in `app/build.gradle.kts`, while keeping `namespace = "com.example.jellywrist"`, all Kotlin source packages, and all `jellywrist_*` local persistence/WorkManager identifiers unchanged. Keep MIT `LICENSE` attribution as `Copyright (c) 2026 nicolasestrem`.
+  2. Make `CertificateFetcher`'s probe `X509TrustManager` unconditionally throw `CertificateObservedException` (`CertificateException`) once the certificate chain is captured so no probe handshake ever succeeds or triggers Play's `UnsafeTrustManager` rejection.
+  3. Disable Android Auto Backup (`android:allowBackup="false"`) and exclude `sharedpref`, `database`, and `file` domains in `auth_backup_rules.xml` / `auth_data_extraction_rules.xml`.
+  4. Ship `THIRD_PARTY_LICENSES.md` (with verbatim MIT, Apache-2.0, GNU GPL-3.0, and GNU LGPL-3.0 texts + LGPL-3.0 §4 relinking notice), an in-app **Settings → Open-source licenses** screen (`settings/licenses`), and `PRIVACY.md`.
+- Rationale: Satisfies Google Play Store technical/policy gates and LGPL-3.0 §4 / Apache-2.0 §4 binary distribution obligations without disruptive Kotlin package renames or Room schema changes.
+- Alternatives considered: Rename the entire Kotlin source tree from `com.example.jellywrist` to `com.leophir.jellywrist` (rejected — unnecessary churn across Room schema JSONs and all imports; Android decouples `namespace` from published `applicationId`).
+- Consequences/trade-offs: `com.leophir.jellywrist` is the permanent Play Store package identity; any local debug `com.example.jellywrist` install sits side-by-side and should be uninstalled on developer test watches.
+- Requirements/components affected: `app/build.gradle.kts`, `AndroidManifest.xml`, `CertificateFetcher.kt`, `JellyTile.kt`, `SettingsScreen.kt`, `SettingsLicensesScreen.kt`, `JellyNav.kt`, `THIRD_PARTY_LICENSES.md`, `PRIVACY.md`.
+- Compatibility or migration impact: First Play Store identity (`versionCode = 1`, `versionName = "1.0.0"`). No Room schema migration.
+- Supersedes: `DEC-016`'s `applicationId = "com.example.jellywrist"` clause (and `0.0.1` version string).
+- Superseded by: —
+- Evidence/links: Owner approval `"go with com.leophir.jellywrist"` (2026-12-18); `app/build.gradle.kts`, `CertificateFetcher.kt`, `THIRD_PARTY_LICENSES.md`, `PRIVACY.md`.

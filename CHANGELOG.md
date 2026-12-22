@@ -7,6 +7,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- **Open-source & Play Store compliance (`THIRD_PARTY_LICENSES.md`, `PRIVACY.md`, `SettingsLicensesScreen`)**:
+  added complete third-party attribution and license texts (including verbatim GNU LGPL-3.0 + GPL-3.0
+  for `org.jellyfin.sdk`, Apache-2.0, and MIT), an in-app **Settings → Open-source licenses** screen
+  (`settings/licenses`, EN/FR), a repository & Play Store `PRIVACY.md` policy, GitHub issue/PR
+  templates with public-hygiene warnings, and `bundleRelease` Play App Bundle verification in CI.
+- **Expanded unit & instrumented test coverage**: added `JellyDataSourceTest` (HTTP Range `206`,
+  bounded ranges, `200`-on-Range corruption rejection, truncation `EOFException`, dynamic auth
+  header refresh — `REQ-003`), `CertificateFetcherTest` (abort-on-observe TLS probe handshake +
+  `PinningTrustManager` + `OkHttpClient` hostname verification — `DEC-006`), `LocalDataResetTest`
+  (token-first erasure guarantee — `REQ-005`), `JellyTileTest`, `JellyNavDeepLinkTest`, and
+  instrumented `CollectionTrackDaoStateCountsTest`.
 - **Watch Launcher Hub UI (`DEC-017`)**: new `HubScreen`, `BrowseScreen`, `RandomMixScreen`,
   `SyncScreen`, `SettingsStorageScreen`, and `SettingsLogScreen`, plus shared Wear Compose
   Material3 primitives (`WatchScreenColumn`, `WatchRow`, `WatchCard`, `NowPlayingPill`,
@@ -21,6 +32,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   consent-before-mutation.
 
 ### Changed
+- **Play Store package identity & release hardening (`DEC-019`)**: updated `applicationId` to
+  `com.leophir.jellywrist` (`versionName = "1.0.0"`, preserving source namespace
+  `com.example.jellywrist`), disabled Android Auto Backup / device-transfer extraction
+  (`android:allowBackup="false"` + full domain exclusions), added adaptive-icon safe-zone insets and
+  a static `tile_preview` vector drawable, updated R8 rules for SLF4J 2.0 `ServiceLoader`, and
+  hardened `scripts/check-public-hygiene.sh` (RFC 1918 `10/8` & `172.16/12`, Tailscale/CGNAT,
+  macOS/Windows home paths, fine-grained GitHub PATs, untracked files, and `.lan` removal).
+- **Single-module watch architecture (`DEC-018`)**: folded `:core` back into `:app` (`include(":app")`)
+  after removing `:mobile` and the Wearable Data Layer wire protocol, eliminating duplicate Gradle
+  / KSP / Lint passes and proprietary Play Services Wearable dependencies.
 - **From-scratch Wear OS UI redesign (`DEC-017`, independent of the unapproved `DEC-014` proposal)**:
   replaced the single-list tab-strip Library and flat Downloads dump with a Watch Launcher Hub
   (`hub`) and focused push destinations (`player`, `browse`, `random_mix`, `collection/{collectionId}`,
@@ -41,8 +62,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `RANDOM_PRESETS = [50, 100, 150, 200]` (`RANDOM_MAX_COUNT = 200`, replacing `500`), and
   `SyncEngine` sorts pinned collections with `!localOnly` first so user-selected playlists take
   budget priority ahead of the local random mix.
-- **Toolchain alignment**: aligned `gradle/libs.versions.toml` to `kotlin = 2.4.21`, `ksp = 2.3.14`,
-  `hilt = 2.60.1`, and `coil = 3.6.3` while preserving `compileSdk = 37`.
+- **Toolchain alignment**: aligned `gradle/libs.versions.toml` to `kotlin = 2.5.0` (with
+  `kotlin-metadata-jvm` pinned to `version.ref = "kotlin"` on `ksp` for Hilt 2.61 metadata reading),
+  `ksp = 2.3.14`, `hilt = 2.61`, and `coil = 3.6.3` while preserving `compileSdk = 37`.
 - **EN/FR localization parity**: updated English and French string resources (`values/strings.xml`,
   `values-fr/strings.xml`) for all redesigned screens, status labels, and classified errors.
 - **Single source for random-mix bounds**: `LibraryRepository.RANDOM_MIN_COUNT` / `RANDOM_DEFAULT_COUNT` /
@@ -50,7 +72,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the draw clamp and the persisted-preference clamp cannot drift.
 
 ### Fixed
-- Localize the watch random mix label in the phone companion without changing wire payloads.
+- **Post-onboarding deep links in `singleTask` activity (`MainActivity`, `JellyNav`, `AuthRepository`)**:
+  `AuthRepository` now exposes a live `hasSessionFlow` updated on bootstrap, Quick Connect sign-in,
+  and sign-out; `MainActivity` passes both `initialHasSession` (keeping `SwipeDismissableNavHost`'s
+  `startDestination` static) and live `hasSession` to `JellyNav`, and `evaluateDeepLink` waits for the
+  nav graph to leave `onboarding` so Tile/notification deep links (`player`, `sync`) work immediately
+  after first-run sign-in without recreating the activity.
+- **TLS probe TrustManager & Play Store security check (`CertificateFetcher`)**: probe
+  `X509TrustManager` now records the presented chain directly before unconditionally throwing
+  `CertificateObservedException` (`CertificateException`), aborting the handshake cleanly, eliminating
+  the `UnsafeTrustManager` pattern, and avoiding reliance on JNI exception cause wrapping.
+- **Pin consent ordering (`GAP-020`) & symmetric unpin purge**: `CollectionDetailViewModel.togglePinned()`
+  now gates `libraryRepository.setPinned(collectionId, true)` inside `KeepOnWatchCoordinator.request`
+  so dismissing consent leaves Room untouched, and `LibraryRepository.setPinned(..., false)` schedules
+  an automatic sync pass to purge newly orphaned tracks.
+- **Player scrollable discipline (`GAP-021`), cold-start I/O, queue metadata & Tile safety**:
+  migrated `PlayerScreen` from `verticalScroll` to `WatchScreenColumn(rotaryScrollEnabled = false)`
+  while keeping rotary crown volume on active and empty states; moved `NetworkAwareness.start()`'s
+  `downloader.get()` off the main thread; preserved `SavedQueue.lastCollectionId` across
+  `JellyPlaybackService.persistNow()` saves; guarded `JellyTile` futures with fallback error handling,
+  localized random-mix labels, and `MainActivity::class.java.name`; unified `CodecSupport` across
+  `SyncPlan.diff` and `Media3TrackDownloader` (`m4a(aac)` / `mp4(aac)`); removed partial cache bytes
+  on truncated downloads; and eliminated duplicate initial `StatFs` queries in `SettingsViewModel`.
 - **Atomic random-mix removal**: `LibraryRepository.removeRandomMix()` now deletes the collection with a single `DELETE` and relies on the verified `ON DELETE CASCADE` foreign key from `collection_tracks` to `collections` (Entities.kt) to clear its links in the same statement, instead of two separate DAO calls with a window where pinned links could dangle or re-feed the sync engine.
 - Skip manual sync when a random draw fails, remove the mix atomically, and label the Now Playing shortcut as navigation for screen readers.
 - Remove a workflow comment that caused the public-hygiene check to fail.
@@ -65,6 +108,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `SimpleDateFormat`; `ScreenScaffold` `contentPadding` prevents `TimeText` and bezel overlaps.
 
 ### Removed
+- **`:mobile` phone companion, Wearable Data Layer & `:core` subproject (`DEC-018`)**: removed the
+  `mobile/` module, `app/.../companion/`, `Wire.kt` wire protocol, `play-services-wearable`,
+  `kotlinx-coroutines-play-services`, `kotlinx-serialization-json` direct dependency, `wear.xml` /
+  `keep.xml`, and mobile APK upload CI steps.
+- **Dead code & unused catalog entries**: removed unused `data/jellyfin/CodecSupport.kt`,
+  `BuildInfo.kt`, `ArtistBatch.kt`, `LibraryRepository.observeAllTracks()` / `refreshSongs()`,
+  `PlayerController.release()`, and unused `wear-ongoing` / `media3-datasource-okhttp` catalog
+  entries.
 - **Production test-only constructor**: dropped `LibraryRepository`'s secondary constructor and its
   private `NoOpSyncControl`; JVM tests now pass an explicit `SyncControl` double (`support/FakeSyncControl`
   or their own recording double).
@@ -450,7 +501,7 @@ part of the published 0.0.1 release.
 - **JellyWrist identity**: product brand, Kotlin source `com.example.jellywrist`, visible name, Jellyfin client headers, and CI artifacts harmonized.
 - **Orbit Pulse**: new OLED-black adaptive icon, round variant, monochrome mark for Android themed icons and notifications, plus the visual pack in `docs/brand/` (1024 px master, 512 px icon, PNG favicons, and 1200 × 630 social card).
 
-### Fixed — companion review, 4th pass (PR #10)
+### Fixed — companion review, 4th pass
 - **Sign-out cancelled but did not lock**: `CompanionSetupCoordinator.reset()` released the provisioning lock before `LocalDataReset.factoryReset()` began. A `SETUP` request arriving during the purge — which takes time: WorkManager jobs, Media3 bytes, Room tables — immediately grabbed the free lock and started a full Quick Connect flow. That flow could authenticate **after** the token was erased (erased last, `factoryReset` purging first) and persist a new session: the watch stayed signed in to the account the user had just removed, and a late `setPinnedCertificate` could likewise survive `settingsRepository.clear()`. `reset` now accepts a block executed **without releasing the lock** (`reset { localDataReset.factoryReset() }`): since `handleSetup` must take the same mutex, a concurrent request waits for the factory reset to finish, then provisions a genuinely blank watch — the intended flow, not the race. The cost is bounded: `handleSetup` releases the lock before joining its work, so a five-minute Quick Connect poll never holds it; only the purge does. This was the known limitation left open by the 3rd pass.
 - **The Quick Connect poll could kill the process**: `AuthRepository.quickConnectState` rethrows any non-4xx `InvalidStatusException` and catches no `IOException`. A network drop or a 5xx occurring **after** the code was emitted travelled up the cold `pollQuickConnect` flow and escaped its collectors' `launch`. On the watch, that runs in `appScope` — a `SupervisorJob` with no `CoroutineExceptionHandler`: the process died instead of replying, and the phone only got a timeout after 90 s, never learning the cause. On the phone as on the watch's onboarding screen, the same collector left the screen frozen on the code, with no retry. The poll now treats a transport failure as a **state, not an exception**: it is absorbed during `FAILURE_GRACE` (20 s, i.e. ten attempts — a two-second Wi-Fi handover must not doom a wait that can last five minutes), then reported as `QuickConnectState.Unavailable`, a new terminal state distinct from `Expired` (the request may still be valid server-side; it is the path that vanished, so we offer a retry, not a new code). The grace stays well under the phone's 90 s `RESULT_TIMEOUT`, so the phone shows "server unreachable" rather than a silent timeout. Adding a variant to a sealed interface makes each of the **three** collectors' `when` non-exhaustive: the compiler therefore forced fixing all three, including the watch onboarding screen the review had not mentioned.
 - **Last line of defense**: `CompanionSetupCoordinator.runSetup` now catches whatever remains (the `reply` send goes through Play Services and can itself throw) and answers `SETUP_RESULT` with the new `WireErrors.INTERNAL` code — both peers already have an `else` branch, so no interface string or binary compatibility is at stake. Both `startQuickConnect` calls (watch and phone) get the same guard, publishing a retryable state. Cancellation is rethrown before any other catch: the reset waits for it. The verdict of this catch-all depends on what has already happened: **past authentication, the session is persisted and the watch is configured** — it is the announcement that failed, not the provisioning. Publishing `Failed` would then send the home screen to an error while the watch is connected; the coordinator therefore publishes `Done` and retries the send once.
@@ -464,7 +515,7 @@ part of the published 0.0.1 release.
   - *`handlePin` and `handleSyncNow` do not go through the provisioning lock*: they write to the database and schedule jobs during the purge (their `currentSession()` check now passes for a shorter window, the token going first, but the window remains).
   - *`FAILURE_GRACE` is calibrated for the companion.* The 20 s are bounded by the phone's 90 s timeout, but `pollQuickConnect` also serves the watch's standalone onboarding, where the user has five minutes: a prolonged Wi-Fi outage there forces a new code. Making it a flow parameter would separate the two uses.
 
-### Fixed — companion review, 3rd pass (PR #10)
+### Fixed — companion review, 3rd pass
 - **Cancellation limited to the poll**: `CompanionSetupCoordinator.quickConnectJob` was only assigned **after** `validateServer` and `initiateQuickConnect`. A reset (sign-out) or a new `SETUP` request arriving during those two steps therefore found nothing to cancel: the provisioning coroutine kept running and could persist a session **after** the factory reset, resurrecting the account that had just been erased. It is now the entire operation (`setupJob`, launched in `appScope` by `handleSetup`) that is tracked and cancelled, with replacement serialized by a `Mutex`; `reset()` becomes `suspend` and does `cancelAndJoin`. `SettingsViewModel.signOut` calls it **before** `LocalDataReset.factoryReset()` — the sign-out knows the provisioning is dead before erasing the token. Corollary: since cancellation now reaches every suspension point, the **local writes** that follow authentication (persisting the pin, purging the catalog) are wrapped in `withContext(NonCancellable)` — the token being already persisted at that stage, a cancellation slipped between authentication and the purge would otherwise leave the new session sitting on the old server's catalog, precisely the inconsistency reconfiguration must eliminate. The region stops there: `reply(SETUP_RESULT)` goes through `Wearable.getMessageClient(...).sendMessage(...)` (Play Services, with no timeout of its own) and including it would let a sign-out wait on a degraded Bluetooth round-trip with `setupMutex` held; the send and the `Done` publication remain cancellable, a companion that receives nothing falling back on its own timeout. `SettingsViewModel.signOut` likewise wraps its body (`reset()` then `factoryReset()`): since `reset()` is now suspending, a ViewModel destroyed during the wait would have run its `finally` — thus announced "signed out" on screen — while the token would have survived.
 - **TLS pin persisted before validation**: `request.pinnedCertSha256` was written to `SettingsRepository` and `PinRegistry` as soon as the request was received. A reconfiguration that subsequently failed kept the previous session while the trust manager only accepted the new certificate: the server that worked became unreachable. The pin is now only **staged** in memory (`PinRegistry`, required for the TLS handshake that follows) and is only persisted after successful authentication; a `try/finally` returns the watch to the previous certificate on any unsuccessful outcome, cancellation included. The staged pin is a **distinct state** from the accepted fingerprint (`stage`/`clearStaged` versus `update`, staged taking priority): `JellyWristApp` collects `settingsRepository.settings` for the whole process lifetime and calls `update(...)` on every emission, including for a setting unrelated to TLS. Without that distinction, a periodicity, quota, or "Wi-Fi only" change during the Quick Connect window (up to 5 minutes) overwrote the staged certificate with the old one and made the next handshake fail. The coordinator stages, promotes on success, and `clearStaged()` suffices for rollback.
 - **Periodic sync not re-armed after reconfiguration**: `LocalDataReset.clearServerData()` calls `SyncScheduler.cancelAll()`, which also cancels the unique periodic job, and nothing recreated it on the successful reconfiguration path — `schedulePeriodic()` is only called at app startup or after a settings change. The reconfigured watch therefore silently stopped syncing on its own. `LocalDataReset` now separates `purge()` (private) from `clearServerData()` (purge + `schedulePeriodic()`) and `factoryReset()` (purge + settings + token, without re-arming — a signed-out watch must have nothing scheduled).
@@ -474,11 +525,11 @@ part of the published 0.0.1 release.
   - *Sign-out cancels, it does not lock.* — **fixed in the 4th pass**, see above.
   - *The periodic-sync re-arming only covers the companion path.* Signing out then back in **on the watch** leaves periodic sync off until the next process start or settings change: `OnboardingViewModel` never calls `schedulePeriodic()` (only `JellyWristApp`, `SettingsViewModel`, and `LocalDataReset.clearServerData()` do). Same silent symptom as the fixed bug, on the local path — to be handled in a dedicated pass.
 
-### Fixed — companion review, 2nd pass (PR #10)
+### Fixed — companion review, 2nd pass
 - **"Reconfigure" with no effect**: the watch acknowledged "already configured" as soon as a session existed, without comparing the requested server or account. The phone's button could therefore never move the watch to the current server, and collections pinned afterwards targeted identifiers from a foreign server. `SetupRequest` now carries `serverId` and `userId` (nullable — an older peer falls back to URL comparison); on a mismatch, the watch replays the full Quick Connect flow then purges the previous server's catalog via `ServerDataReset`. The purge follows authentication and never precedes it: an expired code or an unreachable server leaves the watch intact.
 - **Remote provisioning state lingering**: `CompanionSetupCoordinator.state` being a process-scoped singleton, a `Done` survived the sign-out — the home screen recreated by navigation believed itself authenticated and headed back to the library without a token. Sign-out now calls `reset()`, and the home screen only honours a `Done` if a session actually exists.
 
-### Fixed — companion review (PR #10)
+### Fixed — companion review
 - **Provisioning result lost during approval**: `WatchSetupController` now maintains a **single subscription** (`SetupReplyListener`) from the `SETUP` send to the outcome. The old code closed the subscription after `SETUP_QC` then re-subscribed after `authorizeQuickConnect`: the watch, which polls the approval continuously, could emit `SETUP_RESULT` in that gap — since `incoming()` replays nothing, the phone showed a timeout despite a successful provisioning.
 - **Status frozen after first setup**: a favourable `SETUP_RESULT` refreshes `WatchStatusRepository`. The home screen otherwise stayed on the "not configured" layout ("browse" and "sync" buttons hidden) until a manual pull-to-refresh.
 - **Phone artwork outside the TLS policy**: new `MobileCoilModule` installed via `SingletonImageLoader.Factory` on `MobileApp` — browse thumbnails go through the shared `OkHttpClient` (opt-in pinning, DEC-006) and carry the Jellyfin header. The default Coil loader failed TLS against a self-signed yet approved server. The same wiring was missing on the watch: `di/CoilModule` was provided by Hilt without ever being installed (`JellyWristApp` now implements the factory).
@@ -513,7 +564,7 @@ part of the published 0.0.1 release.
 - **Lint hygiene (GAP-009)**: `Uri.parse`→`toUri()`, count strings converted to `<plurals>` (FR/EN), `taskAffinity` for Wear recents, and `app/lint.xml` documenting the deliberate exceptions (TLS pinning DEC-006, exported media service REQ-009, LAN cleartext).
 
 ### Note
-- This 1.0.0 release includes all previously merged work — Quick Connect authentication (M1), library/downloads/sync/playback (M1t4→M6, PR #7), and the Aurora redesign (DEC-011, PR #8).
+- This 1.0.0 release includes all previously merged work — Quick Connect authentication (M1), library/downloads/sync/playback (M1t4→M6), and the Aurora redesign (DEC-011).
 
 ### Internal 1.0.0 snapshot - 2026-08-10
 ### Added — Aurora UI redesign (2026-08-10, DEC-011)
@@ -524,7 +575,7 @@ part of the published 0.0.1 release.
 - **Consistency**: all screens standardized (self-sufficient scaffold + scroll state wired into the `ScreenScaffold`, fixing the 2/6 inconsistency). Onboarding restyled (the word "JellyWrist" in gradient, rounded field, "Connect" button as a gradient pill).
 - **i18n**: localized byte units (`unit_bytes_*` FR/EN) — fixes the "Go/Mo" leak in the EN build. Removal of 7 player glyph strings, 3 dead onboarding strings (DEC-010), 5 track-state strings (replaced by icons), and 2 glyph badges.
 - **Verified**: `assembleDebug` green, **133 JVM tests green** (0 failures), theme rendered on a Wear OS emulator (onboarding screenshot). Lint has ~25 **pre-existing** errors (never run in CI — DEC-006 TLS pinning, REQ-009 exported media service, version info); 0 errors introduced by this redesign.
-### Fixed — Aurora review (PR #8)
+### Fixed — Aurora review
 - Self-signed-certificate prompt made scrollable: the "Trust" and "Reject" actions stay reachable on small Wear screens.
 - `AuroraSeekBar` touch target raised to 48 dp, without changing the track (6 dp) or the thumb (12 dp).
 - Track-state icons described for TalkBack, with FR/EN localized resources.

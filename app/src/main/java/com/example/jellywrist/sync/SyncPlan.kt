@@ -1,6 +1,7 @@
 package com.example.jellywrist.sync
 
 import com.example.jellywrist.data.db.TrackState
+import com.example.jellywrist.download.CodecSupport
 
 /**
  * Local data needed for the diff computation (REQ-006, PLAN.md §4.2 step 2).
@@ -89,26 +90,13 @@ data class SyncDecision(
 )
 
 /**
- * Set of codecs natively decodable by ExoPlayer (DEC-004).
- *
- * Any codec absent from this set will result in [TrackState.UNSUPPORTED] after
- * download, but **will still be downloaded** (DEC-003).
+ * Set of codecs natively decodable by ExoPlayer (DEC-004), delegated to [CodecSupport]
+ * so sync-diff flagging and post-download classification never diverge.
  */
-val DECODABLE_CODECS: Set<String> = setOf(
-    "flac", "mp3", "aac", "m4a", "vorbis", "opus", "wav", "pcm",
-)
-
-/** True if the codec is a known alias of AAC in Jellyfin metadata. */
-private fun isAacAlias(codec: String?): Boolean = codec == "m4a"
+val DECODABLE_CODECS: Set<String> = CodecSupport.DECODABLE_CODECS
 
 /** True if ExoPlayer can decode this codec. */
-internal fun isDecodable(codec: String?): Boolean =
-    when {
-        codec == null -> true // missing info → give it a shot
-        codec in DECODABLE_CODECS -> true
-        isAacAlias(codec) -> true
-        else -> false
-    }
+internal fun isDecodable(codec: String?): Boolean = CodecSupport.isDecodable(codec)
 
 /**
  * Pure server ↔ local diff (REQ-006).

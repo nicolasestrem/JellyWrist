@@ -47,14 +47,6 @@ interface CollectionDao {
     @Upsert
     suspend fun upsertAll(collections: List<CollectionEntity>)
 
-    /**
-     * Inserts only if the row does not exist yet — atomic replacement for the
-     * check-then-upsert pattern, which let a concurrent writer's fresher row
-     * (name, counts refreshed from the server) be clobbered by stale wire values.
-     */
-    @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertIgnore(collection: CollectionEntity)
-
     @Query("SELECT * FROM collections WHERE type = :type ORDER BY COALESCE(sortName, name)")
     fun observeByType(type: CollectionType): Flow<List<CollectionEntity>>
 
@@ -112,7 +104,7 @@ interface TrackDao {
     @Query("UPDATE tracks SET state = :state WHERE id = :id")
     suspend fun updateState(id: String, state: TrackState)
 
-    /** Octets effectivement disponibles hors-ligne — alimente la jauge de stockage. */
+    /** Bytes effectively stored offline — feeds the storage gauge. */
     @Query("SELECT COALESCE(SUM(sizeBytes), 0) FROM tracks WHERE state IN ('READY', 'UNSUPPORTED')")
     suspend fun storedBytes(): Long
 
@@ -185,7 +177,7 @@ interface CollectionTrackDao {
     )
     suspend fun orphanTrackIds(): List<String>
 
-    /** Remplace en une transaction le contenu d'une collection (diff serveur → local). */
+    /** Atomically replaces a collection's track links in a single transaction (server → local diff). */
     @Transaction
     suspend fun replaceContent(collectionId: String, links: List<CollectionTrackEntity>) {
         deleteForCollection(collectionId)

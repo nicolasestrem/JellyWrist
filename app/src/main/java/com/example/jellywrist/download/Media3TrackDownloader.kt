@@ -114,11 +114,13 @@ class Media3TrackDownloader @Inject constructor(
                     // (bot review bug #9, round 2).
                     val expectedBytes = track.sizeBytes
                     if (expectedBytes > 0L && download.bytesDownloaded < expectedBytes) {
+                        val receivedBytes = download.bytesDownloaded
+                        runCatching { controller.remove(listOf(track.id)) }
                         trackDao.updateProgress(
                             id = track.id,
                             state = TrackState.ERROR,
-                            downloadedBytes = download.bytesDownloaded,
-                            error = "Received size ${download.bytesDownloaded}/${expectedBytes}",
+                            downloadedBytes = 0L,
+                            error = "Received size $receivedBytes/$expectedBytes",
                         )
                     } else {
                         trackDao.updateProgress(

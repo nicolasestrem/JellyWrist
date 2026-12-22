@@ -66,6 +66,17 @@ data class Candidate(
 const val DEFAULT_RESERVE_BYTES = 512L * 1024L * 1024L
 
 /**
+ * Computes effective free budget headroom under both the user quota and real disk space
+ * minus [reserveBytes] (REQ-008). Shared by [plan] and [SyncEngine].
+ */
+fun computeHeadroomBytes(
+    quotaBytes: Long,
+    alreadyUsedBytes: Long,
+    availableDiskBytes: Long,
+    reserveBytes: Long = DEFAULT_RESERVE_BYTES,
+): Long = minOf(quotaBytes - alreadyUsedBytes, availableDiskBytes - reserveBytes)
+
+/**
  * Pure capacity planner (REQ-008, PLAN.md §8 task 8).
  *
  * @param candidates candidate tracks, in the caller's desired order
@@ -82,13 +93,12 @@ fun plan(
     availableDiskBytes: Long,
     reserveBytes: Long = DEFAULT_RESERVE_BYTES,
 ): BudgetPlan {
-    // Remaining headroom under the user quota
-    val quotaRemaining = quotaBytes - alreadyUsedBytes
-    // Real disk headroom after the safety reserve
-    val diskRemaining = availableDiskBytes - reserveBytes
-
-    // Both constraints must be respected: the more restrictive one wins.
-    val headroom = minOf(quotaRemaining, diskRemaining)
+    val headroom = computeHeadroomBytes(
+        quotaBytes = quotaBytes,
+        alreadyUsedBytes = alreadyUsedBytes,
+        availableDiskBytes = availableDiskBytes,
+        reserveBytes = reserveBytes,
+    )
 
     if (headroom <= 0L || candidates.isEmpty()) {
         val verdict = when {

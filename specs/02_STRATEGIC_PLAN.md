@@ -37,7 +37,7 @@ The PROJECT_GOAL supplied in the run configuration ("Add resumable imports witho
 ### In scope
 
 - PLAN.md M1–M6 direction: Quick Connect auth, library browsing, download/sync engine, offline playback, automatic sync, settings/polish, and release hardening.
-- Wear OS 5+ standalone app (minSdk 34, targetSdk 36) — the watch never *requires* a paired phone. An optional `:mobile` companion app assists provisioning and remote management via the Wearable Data Layer (DEC-013).
+- Wear OS 5+ standalone app (single module `:app`, minSdk 34, targetSdk 36) — no paired phone or phone companion app (`DEC-018` superseded `DEC-013`).
 - Jellyfin server as the sole media source, accessed via the official `org.jellyfin.sdk` Kotlin SDK.
 - Download of original audio files via `GET /Items/{id}/File` with HTTP Range resume (DEC-003).
 - Offline playback via Media3 ExoPlayer + Horologist backend.
@@ -47,7 +47,7 @@ The PROJECT_GOAL supplied in the run configuration ("Add resumable imports witho
 
 ### Out of scope
 
-- **PLAN.md §1.3 "Out of scope (v1)":** live streaming, ~~phone companion app~~ (lifted by DEC-013 — optional `:mobile` companion now in scope), server-side transcoding, podcasts/audiobooks/videos, synced lyrics, multi-server/multi-account simultaneous use, playback state reporting (deferred to M5+).
+- **PLAN.md §1.3 "Out of scope (v1)":** live streaming, phone companion app (`DEC-018` retired `DEC-013` and restored watch-only scope), server-side transcoding, podcasts/audiobooks/videos, synced lyrics, multi-server/multi-account simultaneous use, playback state reporting (deferred to M5+).
 - **EXPLICIT_NON_GOALS** (billing, admin tools, queue replacement): these features never existed here; confirmed 2026-08-07 by Q-004=A as generic exclusions, with PLAN.md §1.3 the operative non-goal list (DEC-008; GAP-006 closed).
 - **No visual redesign** — current Compose M3 Wear OS surface preserved.
 - **Lite variant** — a separate reduced-feature build flavor is locked (DEC-007, Q-002=B) but its cut list and delivery mechanism are undefined (GAP-007 / Q-006). No lite-variant work begins until Q-006 is answered; it is out of scope for the current phase.

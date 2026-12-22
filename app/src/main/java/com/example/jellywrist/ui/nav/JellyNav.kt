@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
@@ -13,6 +13,7 @@ import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.TimeText
 import androidx.wear.compose.navigation.SwipeDismissableNavHost
 import androidx.wear.compose.navigation.composable
+import androidx.wear.compose.navigation.currentBackStackEntryAsState
 import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
 import com.example.jellywrist.data.repo.LibraryRepository
 import com.example.jellywrist.ui.screens.browse.BrowseScreen
@@ -28,6 +29,7 @@ import com.example.jellywrist.ui.screens.player.PlayerScreen
 import com.example.jellywrist.ui.screens.player.PlayerViewModel
 import com.example.jellywrist.ui.screens.random.RandomMixScreen
 import com.example.jellywrist.ui.screens.random.RandomMixViewModel
+import com.example.jellywrist.ui.screens.settings.SettingsLicensesScreen
 import com.example.jellywrist.ui.screens.settings.SettingsLogScreen
 import com.example.jellywrist.ui.screens.settings.SettingsScreen
 import com.example.jellywrist.ui.screens.settings.SettingsStorageScreen
@@ -51,46 +53,94 @@ object JellyRoutes {
     const val SETTINGS = "settings"
     const val SETTINGS_STORAGE = "settings/storage"
     const val SETTINGS_LOG = "settings/log"
+    const val SETTINGS_LICENSES = "settings/licenses"
 
     fun collectionDetail(collectionId: String) = "collection/$collectionId"
 }
+
+internal sealed interface DeepLinkDecision {
+    /** Drop and consume the pending destination (blank, unknown route, or watch is signed out). */
+    data object Discard : DeepLinkDecision
+
+    /** Keep the pending destination until the NavHost attaches or leaves [JellyRoutes.ONBOARDING]. */
+    data object Wait : DeepLinkDecision
+
+    /** Navigate to [route] and consume the pending destination. */
+    data class Navigate(val route: String) : DeepLinkDecision
+}
+
+/**
+ * Pure deep-link state evaluator enforcing the signed-out onboarding guard (DEC-017)
+ * while supporting mid-session Quick Connect sign-in inside the `singleTask` activity.
+ */
+internal fun evaluateDeepLink(
+    hasSession: Boolean,
+    currentRoute: String?,
+    destination: String?,
+): DeepLinkDecision {
+    if (destination.isNullOrBlank()) return DeepLinkDecision.Discard
+    if (!hasSession) return DeepLinkDecision.Discard
+    if (destination != JellyRoutes.PLAYER && destination != JellyRoutes.SYNC) {
+        return DeepLinkDecision.Discard
+    }
+    if (currentRoute == null || currentRoute == JellyRoutes.ONBOARDING) {
+        return DeepLinkDecision.Wait
+    }
+    return DeepLinkDecision.Navigate(destination)
+}
+
+/**
+ * Pure deep-link target filter enforcing the signed-out onboarding guard (DEC-017).
+ *
+ * Returns the validated route (`player` or `sync`) only when the user has an active
+ * session and is loaded on an authenticated route; otherwise returns `null`.
+ */
+internal fun resolveDeepLinkDestination(
+    hasSession: Boolean,
+    currentRoute: String?,
+    destination: String?,
+): String? = (evaluateDeepLink(hasSession, currentRoute, destination) as? DeepLinkDecision.Navigate)?.route
 
 /**
  * Root Wear navigation host.
  *
  * Uses [SwipeDismissableNavHost] inside [AppScaffold] and [JellyWristTheme].
  * Enforces the signed-out deep-link guard so a stale notification or Tile intent
- * never navigates an unauthenticated watch past [JellyRoutes.ONBOARDING].
+ * never navigates an unauthenticated watch past [JellyRoutes.ONBOARDING], while
+ * honoring live [hasSession] updates after first-run Quick Connect sign-in.
  */
 @Composable
 fun JellyNav(
     hasSession: Boolean,
+    initialHasSession: Boolean = hasSession,
     recoveredCorruptStore: Boolean = false,
     pendingDestination: String? = null,
     onConsumeDestination: () -> Unit = {},
 ) {
     val navController = rememberSwipeDismissableNavController()
-    val start = remember(hasSession) {
-        if (hasSession) JellyRoutes.HUB else JellyRoutes.ONBOARDING
+    // Keyed on initial composition only: SwipeDismissableNavHost's startDestination is
+    // static once mounted, while in-session auth transitions navigate imperatively.
+    val start = remember {
+        if (initialHasSession) JellyRoutes.HUB else JellyRoutes.ONBOARDING
     }
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = backStackEntry?.destination?.route
     val playerViewModel: PlayerViewModel = hiltViewModel()
     val playerSnapshot by playerViewModel.snapshot.collectAsStateWithLifecycle()
 
-    LaunchedEffect(pendingDestination, hasSession) {
+    LaunchedEffect(pendingDestination, hasSession, currentRoute) {
         val destination = pendingDestination ?: return@LaunchedEffect
-        val currentRoute = navController.currentDestination?.route
-        val isSignedOut = !hasSession && (currentRoute == null || currentRoute == JellyRoutes.ONBOARDING)
-        if (isSignedOut || currentRoute == JellyRoutes.ONBOARDING) {
-            onConsumeDestination()
-            return@LaunchedEffect
-        }
-        if (destination == JellyRoutes.PLAYER || destination == JellyRoutes.SYNC) {
-            navController.navigate(destination) {
-                popUpTo(JellyRoutes.HUB) { inclusive = false }
-                launchSingleTop = true
+        when (val decision = evaluateDeepLink(hasSession, currentRoute, destination)) {
+            DeepLinkDecision.Wait -> return@LaunchedEffect
+            DeepLinkDecision.Discard -> onConsumeDestination()
+            is DeepLinkDecision.Navigate -> {
+                navController.navigate(decision.route) {
+                    popUpTo(JellyRoutes.HUB) { inclusive = false }
+                    launchSingleTop = true
+                }
+                onConsumeDestination()
             }
         }
-        onConsumeDestination()
     }
 
     JellyWristTheme {
@@ -263,6 +313,7 @@ fun JellyNav(
                         onCyclePeriodicity = viewModel::cyclePeriodicity,
                         onOpenStorage = { navController.navigate(JellyRoutes.SETTINGS_STORAGE) },
                         onOpenSyncLog = { navController.navigate(JellyRoutes.SETTINGS_LOG) },
+                        onOpenLicenses = { navController.navigate(JellyRoutes.SETTINGS_LICENSES) },
                         onSignOut = {
                             viewModel.signOut {
                                 navController.navigate(JellyRoutes.ONBOARDING) {
@@ -291,6 +342,13 @@ fun JellyNav(
 
                     SettingsLogScreen(
                         state = state,
+                        playerSnapshot = playerSnapshot,
+                        onOpenPlayer = { navController.navigate(JellyRoutes.PLAYER) },
+                    )
+                }
+
+                composable(JellyRoutes.SETTINGS_LICENSES) {
+                    SettingsLicensesScreen(
                         playerSnapshot = playerSnapshot,
                         onOpenPlayer = { navController.navigate(JellyRoutes.PLAYER) },
                     )

@@ -15,6 +15,7 @@ import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
+import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.TimeText
 
@@ -23,7 +24,9 @@ import androidx.wear.compose.material3.TimeText
  *
  * Wraps [ScreenScaffold] + [TransformingLazyColumn] and forwards [ScreenScaffold]'s
  * `contentPadding` (preserving top `TimeText` clearance and bottom bezel clearance)
- * together with rotary crown scroll support.
+ * together with rotary crown scroll support (unless disabled via [rotaryScrollEnabled],
+ * e.g. on [com.example.jellywrist.ui.screens.player.PlayerScreen] where the rotary crown
+ * controls system media volume).
  */
 @Composable
 fun WatchScreenColumn(
@@ -32,6 +35,7 @@ fun WatchScreenColumn(
     horizontalPadding: Dp = 10.dp,
     verticalSpacing: Dp = 6.dp,
     horizontalAlignment: Alignment.Horizontal = Alignment.CenterHorizontally,
+    rotaryScrollEnabled: Boolean = true,
     content: TransformingLazyColumnScope.() -> Unit,
 ) {
     val layoutDirection = LocalLayoutDirection.current
@@ -51,6 +55,11 @@ fun WatchScreenColumn(
             ),
             verticalArrangement = Arrangement.spacedBy(verticalSpacing),
             horizontalAlignment = horizontalAlignment,
+            rotaryScrollableBehavior = if (rotaryScrollEnabled) {
+                RotaryScrollableDefaults.behavior(listState)
+            } else {
+                null
+            },
             content = content,
         )
     }

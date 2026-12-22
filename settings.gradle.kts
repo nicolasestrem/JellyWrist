@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "JellyWrist"
-include(":app", ":core", ":mobile")
+include(":app")

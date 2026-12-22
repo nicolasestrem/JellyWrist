@@ -76,16 +76,19 @@ class MainActivity : ComponentActivity() {
             val bootstrap by produceState<AuthBootstrapResult?>(initialValue = null) {
                 value = authRepository.awaitBootstrap()
             }
+            val hasActiveSession by authRepository.hasSessionFlow.collectAsStateWithLifecycle()
             val destination by pendingDestination.collectAsStateWithLifecycle()
             val consumeDestination: () -> Unit = { pendingDestination.value = null }
 
             when (val current = bootstrap) {
                 null -> AuthLoadingScreen()
-                is AuthBootstrapResult.Authenticated -> {
-                    LaunchedEffect(Unit) {
-                        // Contextual rather than on first cold launch: an already signed-in user
-                        // is about to sync, which is when the notification makes sense.
-                        if (ContextCompat.checkSelfPermission(
+                else -> {
+                    LaunchedEffect(hasActiveSession) {
+                        // Contextual rather than on signed-out cold launch: request notification
+                        // permission once the user is signed in (either from restored session or
+                        // right after completing Quick Connect onboarding).
+                        if (hasActiveSession &&
+                            ContextCompat.checkSelfPermission(
                                 this@MainActivity,
                                 Manifest.permission.POST_NOTIFICATIONS,
                             ) != PackageManager.PERMISSION_GRANTED
@@ -94,18 +97,14 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     JellyNav(
-                        hasSession = true,
+                        hasSession = hasActiveSession,
+                        initialHasSession = current is AuthBootstrapResult.Authenticated,
+                        recoveredCorruptStore = (current as? AuthBootstrapResult.SignedOut)
+                            ?.recoveredCorruptStore == true,
                         pendingDestination = destination,
                         onConsumeDestination = consumeDestination,
                     )
                 }
-
-                is AuthBootstrapResult.SignedOut -> JellyNav(
-                    hasSession = false,
-                    recoveredCorruptStore = current.recoveredCorruptStore,
-                    pendingDestination = destination,
-                    onConsumeDestination = consumeDestination,
-                )
             }
         }
     }

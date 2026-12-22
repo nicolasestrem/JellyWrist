@@ -5,18 +5,13 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.MusicNote
@@ -38,7 +33,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -48,9 +42,7 @@ import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
-import androidx.wear.compose.material3.TimeText
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
@@ -60,15 +52,17 @@ import com.example.jellywrist.ui.components.AuroraButton
 import com.example.jellywrist.ui.components.AuroraSeekBar
 import com.example.jellywrist.ui.components.WatchRow
 import com.example.jellywrist.ui.components.WatchRowStyle
+import com.example.jellywrist.ui.components.WatchScreenColumn
 import com.example.jellywrist.ui.components.formatDuration
 import com.example.jellywrist.ui.theme.auroraScrimCenter
 
 /**
- * Full-screen Aurora audio player + crown volume.
+ * Full-screen Aurora audio player + crown volume (DEC-017, GAP-021).
  *
- * Consumes [ScreenScaffold]'s `contentPadding` so the track title clears `TimeText`
- * and bottom controls clear the round bezel. Empty state offers 1-tap actions to
- * Browse Library or Random Mix.
+ * Uses [WatchScreenColumn] (`ScreenScaffold` + `TransformingLazyColumn`) with
+ * `rotaryScrollEnabled = false` so `TimeText` and bezel clearances follow the standard
+ * Watch Launcher Hub scrollable discipline while rotary crown events always adjust
+ * system media volume (both during active playback and on the empty state).
  */
 @Composable
 fun PlayerScreen(
@@ -104,65 +98,64 @@ fun PlayerScreen(
                 .build()
         }
     }
-    val layoutDirection = LocalLayoutDirection.current
 
-    ScreenScaffold(timeText = { TimeText() }) { scaffoldPadding ->
-        val safePadding = PaddingValues(
-            start = maxOf(scaffoldPadding.calculateStartPadding(layoutDirection), 14.dp),
-            top = scaffoldPadding.calculateTopPadding(),
-            end = maxOf(scaffoldPadding.calculateEndPadding(layoutDirection), 14.dp),
-            bottom = scaffoldPadding.calculateBottomPadding(),
-        )
-
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .onRotaryScrollEvent { event ->
-                    onRotaryDelta(event.verticalScrollPixels)
-                    true
-                }
-                .focusRequester(focusRequester)
-                .focusable(),
-        ) {
-            if (artworkRequest != null) {
-                AsyncImage(
-                    model = artworkRequest,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .alpha(BACKGROUND_ARTWORK_ALPHA),
-                )
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onRotaryScrollEvent { event ->
+                onRotaryDelta(event.verticalScrollPixels)
+                true
             }
-            Box(modifier = Modifier.fillMaxSize().background(auroraScrimCenter()))
+            .focusRequester(focusRequester)
+            .focusable(),
+    ) {
+        if (artworkRequest != null) {
+            AsyncImage(
+                model = artworkRequest,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .alpha(BACKGROUND_ARTWORK_ALPHA),
+            )
+        }
+        Box(modifier = Modifier.fillMaxSize().background(auroraScrimCenter()))
 
+        WatchScreenColumn(
+            horizontalPadding = 14.dp,
+            verticalSpacing = 8.dp,
+            rotaryScrollEnabled = false,
+        ) {
             if (!snapshot.hasQueue) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(safePadding),
-                    verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.MusicNote,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(34.dp),
-                    )
-                    Text(
-                        text = stringResource(R.string.player_empty),
-                        style = MaterialTheme.typography.bodySmall,
-                        textAlign = TextAlign.Center,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                item(key = "empty_header", contentType = "header") {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.MusicNote,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(34.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.player_empty),
+                            style = MaterialTheme.typography.bodySmall,
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                item(key = "empty_browse", contentType = "action") {
                     WatchRow(
                         label = stringResource(R.string.player_open_browse),
                         leadingIcon = Icons.Rounded.LibraryMusic,
                         style = WatchRowStyle.Primary,
                         onClick = onOpenBrowse,
                     )
+                }
+                item(key = "empty_random", contentType = "action") {
                     WatchRow(
                         label = stringResource(R.string.player_open_random_mix),
                         leadingIcon = Icons.Rounded.Shuffle,
@@ -170,151 +163,154 @@ fun PlayerScreen(
                         onClick = onOpenRandomMix,
                     )
                 }
-                return@Box
-            }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(safePadding),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = snapshot.title ?: stringResource(R.string.player_unknown_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                )
-                if (!snapshot.artist.isNullOrBlank()) {
-                    Text(
-                        text = snapshot.artist,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-
-                Spacer(Modifier.height(8.dp))
-
-                AuroraSeekBar(
-                    positionMs = snapshot.positionMs,
-                    durationMs = snapshot.durationMs,
-                    onSeek = onSeekTo,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp),
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = formatDuration(snapshot.positionMs),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = formatDuration(snapshot.durationMs),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
-                Spacer(Modifier.height(6.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Button(
-                        onClick = onPrevious,
-                        modifier = Modifier.size(48.dp),
-                        colors = ButtonDefaults.filledTonalButtonColors(),
+            } else {
+                item(key = "track_header", contentType = "header") {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.SkipPrevious,
-                            contentDescription = stringResource(R.string.player_previous),
-                            modifier = Modifier.size(24.dp),
+                        Text(
+                            text = snapshot.title ?: stringResource(R.string.player_unknown_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
                         )
-                    }
-
-                    AuroraButton(
-                        onClick = onTogglePlayPause,
-                        modifier = Modifier.size(56.dp),
-                    ) {
-                        Icon(
-                            imageVector = if (snapshot.isPlaying) {
-                                Icons.Rounded.Pause
-                            } else {
-                                Icons.Rounded.PlayArrow
-                            },
-                            contentDescription = playPauseDescription,
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(30.dp),
-                        )
-                    }
-
-                    Button(
-                        onClick = onNext,
-                        modifier = Modifier.size(48.dp),
-                        colors = ButtonDefaults.filledTonalButtonColors(),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.SkipNext,
-                            contentDescription = stringResource(R.string.player_next),
-                            modifier = Modifier.size(24.dp),
-                        )
+                        if (!snapshot.artist.isNullOrBlank()) {
+                            Text(
+                                text = snapshot.artist,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
                     }
                 }
 
-                Spacer(Modifier.height(6.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-                ) {
-                    Button(
-                        onClick = onToggleShuffle,
-                        modifier = Modifier.size(40.dp),
-                        colors = if (snapshot.shuffle) {
-                            ButtonDefaults.buttonColors()
-                        } else {
-                            ButtonDefaults.filledTonalButtonColors()
-                        },
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Shuffle,
-                            contentDescription = stringResource(R.string.player_shuffle),
-                            modifier = Modifier.size(24.dp),
+                item(key = "seek_bar", contentType = "seek") {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        AuroraSeekBar(
+                            positionMs = snapshot.positionMs,
+                            durationMs = snapshot.durationMs,
+                            onSeek = onSeekTo,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp),
                         )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = formatDuration(snapshot.positionMs),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = formatDuration(snapshot.durationMs),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
+                }
 
-                    Button(
-                        onClick = onCycleRepeat,
-                        modifier = Modifier.size(40.dp),
-                        colors = if (snapshot.repeatMode != Player.REPEAT_MODE_OFF) {
-                            ButtonDefaults.buttonColors()
-                        } else {
-                            ButtonDefaults.filledTonalButtonColors()
-                        },
+                item(key = "transports", contentType = "controls") {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Icon(
-                            imageVector = if (snapshot.repeatMode == Player.REPEAT_MODE_ONE) {
-                                Icons.Rounded.RepeatOne
-                            } else {
-                                Icons.Rounded.Repeat
-                            },
-                            contentDescription = repeatDescription,
-                            modifier = Modifier.size(24.dp),
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Button(
+                                onClick = onPrevious,
+                                modifier = Modifier.size(48.dp),
+                                colors = ButtonDefaults.filledTonalButtonColors(),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.SkipPrevious,
+                                    contentDescription = stringResource(R.string.player_previous),
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            }
+
+                            AuroraButton(
+                                onClick = onTogglePlayPause,
+                                modifier = Modifier.size(56.dp),
+                            ) {
+                                Icon(
+                                    imageVector = if (snapshot.isPlaying) {
+                                        Icons.Rounded.Pause
+                                    } else {
+                                        Icons.Rounded.PlayArrow
+                                    },
+                                    contentDescription = playPauseDescription,
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(30.dp),
+                                )
+                            }
+
+                            Button(
+                                onClick = onNext,
+                                modifier = Modifier.size(48.dp),
+                                colors = ButtonDefaults.filledTonalButtonColors(),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.SkipNext,
+                                    contentDescription = stringResource(R.string.player_next),
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            }
+                        }
+
+                        Spacer(Modifier.height(6.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                        ) {
+                            Button(
+                                onClick = onToggleShuffle,
+                                modifier = Modifier.size(40.dp),
+                                colors = if (snapshot.shuffle) {
+                                    ButtonDefaults.buttonColors()
+                                } else {
+                                    ButtonDefaults.filledTonalButtonColors()
+                                },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Shuffle,
+                                    contentDescription = stringResource(R.string.player_shuffle),
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            }
+
+                            Button(
+                                onClick = onCycleRepeat,
+                                modifier = Modifier.size(40.dp),
+                                colors = if (snapshot.repeatMode != Player.REPEAT_MODE_OFF) {
+                                    ButtonDefaults.buttonColors()
+                                } else {
+                                    ButtonDefaults.filledTonalButtonColors()
+                                },
+                            ) {
+                                Icon(
+                                    imageVector = if (snapshot.repeatMode == Player.REPEAT_MODE_ONE) {
+                                        Icons.Rounded.RepeatOne
+                                    } else {
+                                        Icons.Rounded.Repeat
+                                    },
+                                    contentDescription = repeatDescription,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            }
+                        }
                     }
                 }
             }

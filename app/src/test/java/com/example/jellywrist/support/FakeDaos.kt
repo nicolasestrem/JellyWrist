@@ -45,13 +45,6 @@ class FakeCollectionDao : CollectionDao {
         emit()
     }
 
-    override suspend fun insertIgnore(collection: CollectionEntity) {
-        if (collection.id !in rows) {
-            rows[collection.id] = collection
-            emit()
-        }
-    }
-
     override fun observeByType(type: CollectionType): Flow<List<CollectionEntity>> =
         flow.map { list -> list.filter { it.type == type }.sortedBy { it.sortName ?: it.name } }
 

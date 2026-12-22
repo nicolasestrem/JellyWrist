@@ -1,0 +1,36 @@
+name: Feature Request
+description: Propose an enhancement within JellyWrist's standalone offline Wear OS scope
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **Scope & Public Hygiene Reminder**
+        >
+        > JellyWrist is focused on **standalone offline music sync and Bluetooth playback on Wear OS** backed by a Jellyfin server.
+        > Do **not** include real server URLs, personal domains, LAN/VPN IP addresses, real usernames, or tokens anywhere in your proposal — use placeholders like `https://jellyfin.example.com` if examples are needed.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case on the wrist
+      description: What real Wear OS listening or offline-sync scenario is currently painful or impossible?
+      placeholder: "e.g., While running without a phone, I want to quickly ..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: How should this work on a small round watch screen within Wear OS battery, storage, and background-execution constraints?
+      placeholder: "Describe the expected watch UI flow or sync/playback behavior..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or workarounds considered (optional)
+      description: Other approaches you considered, or how you currently handle this with Jellyfin / JellyWrist.

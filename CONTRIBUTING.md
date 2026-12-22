@@ -27,7 +27,7 @@ Run:
 shellcheck scripts/check-public-hygiene.sh   # required when the checker itself changes
 ./gradlew lintDebug
 ./gradlew testDebugUnitTest
-./gradlew assembleDebug assembleRelease
+./gradlew assembleDebug assembleRelease bundleRelease
 ```
 
 `scripts/check-public-hygiene.sh` scans both the index and the working tree, so it is
@@ -35,4 +35,9 @@ meaningful as a pre-commit gate: a secret that is staged and then redacted only 
 working tree still fails. It reports offending paths, never the matched line, so a hit
 does not copy the secret into the terminal or a CI log.
 
-Instrumented tests additionally require paired Android/Wear OS devices or emulators.
+Instrumented tests additionally require a Wear OS device or emulator.
+
+## Contribution license (inbound = outbound)
+
+By submitting a pull request or contribution to this repository, you agree that your
+contribution is licensed under the project's [MIT License](LICENSE).

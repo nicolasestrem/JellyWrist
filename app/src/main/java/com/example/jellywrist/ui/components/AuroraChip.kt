@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -87,7 +87,7 @@ fun AuroraChip(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(52.dp)
+            .heightIn(min = 52.dp)
             .clip(shape)
             .then(if (isFilled) Modifier.background(auroraGradient()) else Modifier.background(surfaceColor))
             .then(if (isOutlined) Modifier.border(1.dp, MaterialTheme.colorScheme.outline, shape) else Modifier)
@@ -111,7 +111,7 @@ fun AuroraChip(
                     )
                 },
             )
-            .padding(horizontal = 14.dp),
+            .padding(horizontal = 14.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leadingIcon != null) {
@@ -131,7 +131,7 @@ fun AuroraChip(
                 text = label,
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = labelColor,
-                maxLines = 1,
+                maxLines = if (secondaryLabel == null) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
             )
             if (secondaryLabel != null) {

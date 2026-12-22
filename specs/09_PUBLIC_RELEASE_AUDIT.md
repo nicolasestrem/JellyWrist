@@ -1,8 +1,8 @@
 # Public Release Audit
 
-- Status: IMPLEMENTED — ready for publication
-- Target: `0.0.1` (`versionCode` 1 in `:app` and `:mobile`)
-- Date: 2026-11-20
+- Status: IMPLEMENTED — updated for `1.0.0` Play Store & open-source readiness (`DEC-018`, `DEC-019`)
+- Target: `1.0.0` (`versionCode` 1 in single-module `:app`, `applicationId = "com.leophir.jellywrist"`)
+- Date: 2026-12-18
 
 ## Objective
 
@@ -45,6 +45,17 @@ release is published under the MIT License with `Copyright (c) 2026 nicolasestre
 | Medium | Repository-level security features were unconfigured | Part of the publication model below: the recreated public repository is to be created with private vulnerability reporting and secret scanning enabled. These are GitHub settings, not repository content; verify them once the repository exists at publication. |
 | Low | `.gitignore` contained a literal assistant session filename | Replaced by the general `omp-session-*` pattern; the literal filename is gone. |
 | Low | `app/proguard-rules.pro` comments were in French | Translated to English. The R8 keep rules themselves are unchanged. |
+
+### 1.0.0 open-source & Play Store readiness pass (2026-12-18)
+
+| Severity | Finding | Disposition |
+|---|---|---|
+| Info | `.github/workflows/claude.yml` runs Claude Code on `@claude` mentions using `CLAUDE_CODE_OAUTH_TOKEN` | Explicitly retained as-is by owner decision (2026-12-22). |
+| High | Google Play rejects `com.example.*` package IDs and non-throwing `X509TrustManager` implementations (`CertificateFetcher`) | Updated `applicationId` to `com.leophir.jellywrist` (`DEC-019`) and refactored `CertificateFetcher` to unconditionally throw `CertificateObservedException` (`CertificateException`) immediately upon observing the certificate chain. |
+| High | `org.jellyfin.sdk:jellyfin-core:1.8.12` is GNU LGPL-3.0 while `META-INF` license notices are excluded from packaging | Added `THIRD_PARTY_LICENSES.md` (with verbatim MIT, Apache-2.0, GPL-3.0, and LGPL-3.0 texts + LGPL-3.0 §4 relinking notice) and an in-app **Settings → Open-source licenses** screen (`SettingsLicensesScreen`). Removing `:mobile` (`DEC-018`) also eliminated the proprietary `play-services-wearable` dependency. |
+| Medium | Auto Backup defaulted to `true` and only excluded `jellywrist_auth.xml` | Disabled Auto Backup (`android:allowBackup="false"`) and excluded `sharedpref`, `database`, and `file` domains in `auth_backup_rules.xml` and `auth_data_extraction_rules.xml`. |
+| Medium | `scripts/check-public-hygiene.sh` missed RFC 1918 `10/8` & `172.16/12`, Tailscale/CGNAT `100.64/10`, macOS/Windows user-home directory prefixes, fine-grained GitHub PATs, untracked files, and allowed `*.lan` | Hardened `scripts/check-public-hygiene.sh` across all listed patterns and removed remaining dead PR references and French comments/tests. |
+| Low | Missing repository Privacy Policy and GitHub issue/PR hygiene templates | Added `PRIVACY.md`, `.github/ISSUE_TEMPLATE/bug_report.yml`, `feature_request.yml`, and `.github/PULL_REQUEST_TEMPLATE.md`. |
 
 ## Mandatory publication model
 

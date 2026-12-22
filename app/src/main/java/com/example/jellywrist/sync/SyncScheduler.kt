@@ -20,7 +20,6 @@ import com.example.jellywrist.network.NetworkAwareness
 import com.example.jellywrist.data.settings.SettingsRepository
 import com.example.jellywrist.data.settings.SyncSettings
 import com.example.jellywrist.util.SyncTrace
-import com.example.jellywrist.wire.WireSyncBlockers
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -208,10 +207,6 @@ class SyncScheduler @Inject constructor(
         _blocker.value = blocker
     }
 
-    override fun currentSyncState(): SyncState = _state.value
-
-    override fun currentSyncBlocker(): String? = _blocker.value
-
     override fun observeSyncBlocker(): Flow<String?> = _blocker.asStateFlow()
 
     /**
@@ -389,12 +384,12 @@ class ReconWorker @AssistedInject constructor(
                 allowLowBattery = allowLowBattery,
                 onBatteryConsentRequired = {
                     SyncTrace.i("worker gate=battery-consent-required")
-                    syncScheduler.setBlocker(WireSyncBlockers.LOW_BATTERY_CONFIRMATION_REQUIRED)
+                    syncScheduler.setBlocker(SyncBlockers.LOW_BATTERY_CONFIRMATION_REQUIRED)
                     syncScheduler.setState(SyncState.PAUSED)
                 },
                 onConsentRequired = {
                     SyncTrace.i("worker gate=metered-consent-required")
-                    syncScheduler.setBlocker(WireSyncBlockers.METERED_CONFIRMATION_REQUIRED)
+                    syncScheduler.setBlocker(SyncBlockers.METERED_CONFIRMATION_REQUIRED)
                     syncScheduler.setState(SyncState.PAUSED)
                 },
                 resumeDownloads = {

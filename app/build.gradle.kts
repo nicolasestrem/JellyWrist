@@ -21,14 +21,13 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        // Public package identity. It matches the source namespace and the Wearable Data
-        // Layer requirement that the watch and phone share one package ID. 0.0.1 is the
-        // first public identity, so there is no legacy installation to migrate.
-        applicationId = "com.example.jellywrist"
+        // Play Store reverse-DNS package identity (DEC-019); source namespace remains
+        // `com.example.jellywrist`.
+        applicationId = "com.leophir.jellywrist"
         minSdk = 34
         targetSdk = 36
         versionCode = 1
-        versionName = "0.0.1"
+        versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
@@ -61,7 +60,7 @@ android {
     }
 
     testOptions {
-        // `android.util.Log` calls in JVM-tested classes (CompanionCommandHandler, appScope
+        // `android.util.Log` calls in JVM-tested classes (AuthRepository, appScope
         // exception handler) become no-ops instead of "not mocked" crashes.
         unitTests.isReturnDefaultValues = true
     }
@@ -97,7 +96,7 @@ android {
     sourceSets {
         // Room's exported JSON schemas serve as fixtures for migration tests
         // (MigrationTestHelper reads the v1 schema to create the original database) — REQ-012.
-        getByName("androidTest").assets.srcDir("$projectDir/schemas")
+        getByName("androidTest").assets.directories += "$projectDir/schemas"
     }
 }
 
@@ -119,7 +118,7 @@ kotlin {
 }
 
 dependencies {
-    implementation(project(":core"))
+    implementation(libs.androidx.security.crypto)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(platform(libs.compose.bom))
@@ -131,10 +130,11 @@ dependencies {
     implementation(libs.wear.compose.material3)
     implementation(libs.wear.compose.foundation)
     implementation(libs.wear.compose.navigation)
-    implementation(libs.play.services.wearable)
-    implementation(libs.kotlinx.coroutines.play.services)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
+    // Hilt 2.61's aggregating javac processor transitively pulls kotlin-metadata-jvm 2.3.x
+    // (max metadata 2.4.0); keep it aligned with the catalog Kotlin 2.5+ compiler.
+    ksp(libs.kotlin.metadata.jvm)
     implementation(libs.jellyfin.core)
     runtimeOnly(libs.slf4j.nop)
     implementation(libs.kotlinx.coroutines.core)
@@ -182,7 +182,6 @@ dependencies {
     implementation(libs.wear.tiles)
     implementation(libs.wear.protolayout)
     implementation(libs.wear.protolayout.material3)
-    implementation(libs.wear.ongoing)
 
     testImplementation(libs.turbine)
 

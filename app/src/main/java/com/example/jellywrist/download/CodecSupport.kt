@@ -5,15 +5,12 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Codec compatibility detection (DEC-003 / DEC-004).
+ * Single authoritative codec compatibility source (DEC-003 / DEC-004).
  *
- * Codecs **not decodable** by ExoPlayer are still downloaded (DEC-003: we keep the
- * original file), but their final state is [TrackState.UNSUPPORTED] rather than
- * [TrackState.READY] — the player does not offer them, the UI flags them as unplayable.
- *
- * The list of decodable codecs is extracted from the ExoPlayer documentation (FLAC, MP3,
- * AAC, Vorbis, Opus, WAV, PCM). Any other codec (ALAC, WMA, DSD, DSF, APE, MPC…) results
- * in [TrackState.UNSUPPORTED].
+ * Shared by [com.example.jellywrist.sync.diff] (pre-download flagging) and
+ * [Media3TrackDownloader] (post-download final state). Codecs **not decodable** by ExoPlayer
+ * are still downloaded (DEC-003: keep original file), but their final state is
+ * [TrackState.UNSUPPORTED] rather than [TrackState.READY].
  */
 @Singleton
 class CodecSupport @Inject constructor() {
@@ -21,32 +18,35 @@ class CodecSupport @Inject constructor() {
     /**
      * Determines the final state of a track once downloaded, based on its codec.
      *
-     * If the codec is `null` (missing metadata) or in the decodable set, returns
+     * If the codec is `null`/blank (missing metadata) or in [DECODABLE_CODECS], returns
      * [TrackState.READY]. Otherwise returns [TrackState.UNSUPPORTED].
      */
     fun finalStateForCodec(codec: String?): TrackState =
-        if (codec.isNullOrBlank() || codec.trim().lowercase() in DECODABLE_CODECS) {
-            // Missing/blank codec: Jellyfin sometimes omits the metadata — refusing by
-            // default would deprive the user of perfectly playable tracks. Deliberate
-            // optimism.
-            TrackState.READY
-        } else {
-            TrackState.UNSUPPORTED
-        }
+        if (isDecodable(codec)) TrackState.READY else TrackState.UNSUPPORTED
 
-    private companion object {
+    companion object {
         /**
-         * Codecs decodable by ExoPlayer on Wear OS.
-         *
-         * `m4a(aac)` is normalized to `aac` — Jellyfin sometimes reports the container in
-         * the codec field. We also handle `alac` within AAC even though it is in the
-         * non-decodable set: lowercase normalization is sufficient because the two sets
-         * are disjoint.
+         * Codecs decodable by ExoPlayer on Wear OS (FLAC, MP3, AAC, Vorbis, Opus, WAV, PCM,
+         * plus common AAC container aliases reported in Jellyfin's codec metadata).
          */
-        val DECODABLE_CODECS = setOf(
-            "flac", "mp3", "aac", "m4a", "vorbis", "opus", "wav", "pcm",
-            // Common containers reported as codec by Jellyfin:
-            "m4a(aac)", "mp4(aac)",
+        val DECODABLE_CODECS: Set<String> = setOf(
+            "flac",
+            "mp3",
+            "aac",
+            "m4a",
+            "vorbis",
+            "opus",
+            "wav",
+            "pcm",
+            "m4a(aac)",
+            "mp4(aac)",
         )
+
+        /**
+         * Returns `true` when [codec] is missing/blank (optimistic fallback when Jellyfin
+         * omits stream metadata) or matches [DECODABLE_CODECS] case-insensitively.
+         */
+        fun isDecodable(codec: String?): Boolean =
+            codec.isNullOrBlank() || codec.trim().lowercase() in DECODABLE_CODECS
     }
 }

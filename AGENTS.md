@@ -72,8 +72,9 @@ Report conflicts instead of hiding them.
 - Do not add issue/comment-triggered bots with write permissions or secrets. Any privileged
   automation requires explicit owner approval, trusted-actor gating, least privilege,
   immutable action SHAs, fork-safe secret handling, and a documented threat review.
-- Do not claim that the project is open source until the owner has selected and committed a
-  license. Public visibility alone grants no reuse rights.
+- The project is licensed under the MIT License (`LICENSE`, `Copyright (c) 2026 nicolasestrem`);
+  keep `THIRD_PARTY_LICENSES.md` and the in-app Open-Source Licenses screen aligned whenever
+  runtime dependencies change.
 
 ### Repo-specific rules
 
@@ -85,7 +86,7 @@ Report conflicts instead of hiding them.
 - **Update CHANGELOG.md** (Keep a Changelog format, `## [Unreleased]`) with every substantive change.
 - **compileSdk 37 CI provisioning.** `compileSdk = 37` requires `platforms;android-37.0`, which is not preinstalled on GitHub runners. CI provisions it via `sdkmanager` by absolute path. Bumping `compileSdk` means updating that CI step.
 - **PLAN.md is the single design reference**. Superseded draft plans are intentionally absent from the public tree.
-- **Optional phone companion (DEC-013).** The watch never *requires* a paired phone — manifest `com.google.android.wearable.standalone = true` is unchanged. An optional `:mobile` companion app communicates via the Wearable Data Layer (same `applicationId` + signing key). Modules: `:app` (watch), `:core` (shared Jellyfin/auth/TLS layer + wire protocol), `:mobile` (phone app).
+- **Standalone single-module watch app (DEC-018, DEC-019).** JellyWrist is a single-module (`:app`) standalone Wear OS app (`com.google.android.wearable.standalone = true`); the former `:mobile` companion and `:core` module were retired in `DEC-018`. Published Play Store `applicationId` is `com.leophir.jellywrist` (`DEC-019`), while the Kotlin source namespace remains `com.example.jellywrist`.
 - **App-private storage.** Files are stored in app-private `filesDir`; no storage permissions.
 
 ## Verified project commands
@@ -120,7 +121,7 @@ Report conflicts instead of hiding them.
 
 # CI (.github/workflows/android.yml) runs on push to main and PRs:
 # public-hygiene scan, ./gradlew lintDebug, ./gradlew assembleDebug testDebugUnitTest,
-# and ./gradlew assembleRelease
+# and ./gradlew assembleRelease bundleRelease
 ```
 
 ## Tool-specific reference

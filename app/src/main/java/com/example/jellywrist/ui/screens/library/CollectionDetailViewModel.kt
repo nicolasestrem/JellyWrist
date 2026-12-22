@@ -141,8 +141,10 @@ class CollectionDetailViewModel internal constructor(
             if (currentlyPinned) {
                 libraryRepository.setPinned(collectionId, false)
             } else {
-                libraryRepository.setPinned(collectionId, true)
-                keepOnWatch.request()
+                keepOnWatch.request {
+                    libraryRepository.setPinned(collectionId, true)
+                    true
+                }
             }
         }
     }

@@ -98,14 +98,18 @@ class PlayerController @Inject constructor(
     }
 
     /** Replaces the queue with [tracks] (filtered to `READY` by [MediaItems]) and starts playback. */
-    fun playQueue(tracks: List<TrackEntity>, baseUrl: String, startIndex: Int = 0) =
-        withController { c ->
-            val items = MediaItems.playableQueue(tracks, baseUrl)
-            if (items.isEmpty()) return@withController
-            c.setMediaItems(items, startIndex.coerceIn(0, items.lastIndex), 0L)
-            c.prepare()
-            c.play()
-        }
+    fun playQueue(
+        tracks: List<TrackEntity>,
+        baseUrl: String,
+        startIndex: Int = 0,
+        collectionId: String? = null,
+    ) = withController { c ->
+        val items = MediaItems.playableQueue(tracks, baseUrl, collectionId)
+        if (items.isEmpty()) return@withController
+        c.setMediaItems(items, startIndex.coerceIn(0, items.lastIndex), 0L)
+        c.prepare()
+        c.play()
+    }
 
     fun togglePlayPause() = withController { c -> if (c.isPlaying) c.pause() else c.play() }
 
@@ -127,11 +131,6 @@ class PlayerController @Inject constructor(
 
     /** Wakes the connection (Player screen shown) to reflect ongoing playback. */
     fun connect() = withController { publish(it) }
-
-    fun release() {
-        controller?.release()
-        controller = null
-    }
 
     private fun publish(c: MediaController) {
         val metadata: MediaMetadata = c.mediaMetadata

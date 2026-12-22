@@ -47,14 +47,46 @@ class JellyDataSource(
     override fun open(dataSpec: DataSpec): Long {
         this.dataSpec = dataSpec
         transferInitializing(dataSpec)
+        return openInternal(
+            url = dataSpec.uri.toString(),
+            position = dataSpec.position,
+            length = dataSpec.length,
+            httpRequestHeaders = dataSpec.httpRequestHeaders,
+            notifyDataSpec = dataSpec,
+        )
+    }
 
-        val rangeRequested = dataSpec.position != 0L || dataSpec.length != C.LENGTH_UNSET.toLong()
+    /**
+     * JVM-testable entry point exercising the exact OkHttp request, `Range` header,
+     * status validation, and stream setup without requiring an Android `Uri` instance.
+     */
+    internal fun openForTest(
+        url: String,
+        position: Long = 0L,
+        length: Long = C.LENGTH_UNSET.toLong(),
+        httpRequestHeaders: Map<String, String> = emptyMap(),
+    ): Long = openInternal(
+        url = url,
+        position = position,
+        length = length,
+        httpRequestHeaders = httpRequestHeaders,
+        notifyDataSpec = null,
+    )
+
+    private fun openInternal(
+        url: String,
+        position: Long,
+        length: Long,
+        httpRequestHeaders: Map<String, String>,
+        notifyDataSpec: DataSpec?,
+    ): Long {
+        val rangeRequested = position != 0L || length != C.LENGTH_UNSET.toLong()
         val request = Request.Builder()
-            .url(dataSpec.uri.toString())
+            .url(url)
             .apply {
                 headerProvider().forEach { (name, value) -> header(name, value) }
-                dataSpec.httpRequestHeaders.forEach { (name, value) -> header(name, value) }
-                if (rangeRequested) header("Range", rangeHeader(dataSpec))
+                httpRequestHeaders.forEach { (name, value) -> header(name, value) }
+                if (rangeRequested) header("Range", formatRangeHeader(position, length))
             }
             .build()
 
@@ -63,7 +95,7 @@ class JellyDataSource(
 
         if (!response.isSuccessful) {
             response.closeQuietly()
-            throw IOException("HTTP ${response.code} for ${dataSpec.uri}")
+            throw IOException("HTTP ${response.code} for $url")
         }
         if (rangeRequested && response.code != HTTP_PARTIAL) {
             response.closeQuietly()
@@ -78,12 +110,14 @@ class JellyDataSource(
         stream = body.byteStream()
 
         bytesRemaining = when {
-            dataSpec.length != C.LENGTH_UNSET.toLong() -> dataSpec.length
+            length != C.LENGTH_UNSET.toLong() -> length
             else -> body.contentLength().takeIf { it != -1L } ?: C.LENGTH_UNSET.toLong()
         }
 
         opened = true
-        transferStarted(dataSpec)
+        if (notifyDataSpec != null) {
+            transferStarted(notifyDataSpec)
+        }
         return bytesRemaining
     }
 
@@ -108,7 +142,9 @@ class JellyDataSource(
         }
 
         if (bytesRemaining != C.LENGTH_UNSET.toLong()) bytesRemaining -= read
-        bytesTransferred(read)
+        if (dataSpec != null) {
+            bytesTransferred(read)
+        }
         return read
     }
 
@@ -122,16 +158,13 @@ class JellyDataSource(
         body = null
         response?.closeQuietly()
         response = null
+        val wasReported = dataSpec != null
+        dataSpec = null
         if (opened) {
             opened = false
-            transferEnded()
-        }
-    }
-
-    private fun rangeHeader(dataSpec: DataSpec): String = buildString {
-        append("bytes=").append(dataSpec.position).append('-')
-        if (dataSpec.length != C.LENGTH_UNSET.toLong()) {
-            append(dataSpec.position + dataSpec.length - 1)
+            if (wasReported) {
+                transferEnded()
+            }
         }
     }
 
@@ -151,7 +184,14 @@ class JellyDataSource(
         override fun createDataSource(): DataSource = JellyDataSource(callFactory, headerProvider)
     }
 
-    private companion object {
+    internal companion object {
         const val HTTP_PARTIAL = 206
+
+        internal fun formatRangeHeader(position: Long, length: Long): String = buildString {
+            append("bytes=").append(position).append('-')
+            if (length != C.LENGTH_UNSET.toLong()) {
+                append(position + length - 1)
+            }
+        }
     }
 }

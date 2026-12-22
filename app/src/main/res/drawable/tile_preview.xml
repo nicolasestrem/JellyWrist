@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="192dp"
+    android:height="192dp"
+    android:viewportWidth="192"
+    android:viewportHeight="192">
+    <!-- OLED black circular watch canvas -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M96,0A96,96 0 1,1 96,192A96,96 0 1,1 96,0Z" />
+    <!-- Outer subtle Aurora ring -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF8B5CF6"
+        android:strokeWidth="4"
+        android:pathData="M96,10A86,86 0 1,1 96,182A86,86 0 1,1 96,10Z" />
+    <!-- Center play badge -->
+    <path
+        android:fillColor="#FFD946EF"
+        android:pathData="M96,42A24,24 0 1,1 96,90A24,24 0 1,1 96,42Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M90,55L108,66L90,77Z" />
+    <!-- Title pill -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M48,108h96a6,6 0 0,1 0,12h-96a6,6 0 0,1 0,-12z" />
+    <!-- Subtitle pill -->
+    <path
+        android:fillColor="#FFB0B0C0"
+        android:pathData="M62,130h68a5,5 0 0,1 0,10h-68a5,5 0 0,1 0,-10z" />
+</vector>

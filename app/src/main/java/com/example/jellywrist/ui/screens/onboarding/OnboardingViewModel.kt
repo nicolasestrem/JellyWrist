@@ -5,8 +5,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.jellywrist.R
 import com.example.jellywrist.data.auth.AuthResult
-import com.example.jellywrist.companion.CompanionSetupCoordinator
-import com.example.jellywrist.companion.RemoteSetupState
 import com.example.jellywrist.data.auth.QuickConnectState
 import com.example.jellywrist.data.net.CertificateFetcher
 import com.example.jellywrist.data.net.PinRegistry
@@ -14,7 +12,6 @@ import com.example.jellywrist.data.repo.AuthRepository
 import com.example.jellywrist.data.repo.ServerRepository
 import com.example.jellywrist.data.repo.ServerValidation
 import com.example.jellywrist.sync.PeriodicSyncArmer
-import com.example.jellywrist.wire.WireErrors
 import com.example.jellywrist.data.settings.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -77,7 +74,6 @@ class OnboardingViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val certificateFetcher: CertificateFetcher,
     private val pinRegistry: PinRegistry,
-    private val companionSetupCoordinator: CompanionSetupCoordinator,
     private val periodicSyncArmer: PeriodicSyncArmer,
 ) : ViewModel() {
 
@@ -89,58 +85,6 @@ class OnboardingViewModel @Inject constructor(
 
     /** Quick Connect polling in progress: cancelled as soon as the user restarts the flow. */
     private var quickConnectJob: Job? = null
-
-    init {
-        viewModelScope.launch {
-            companionSetupCoordinator.state.collect { remoteState ->
-                if (_uiState.value is OnboardingUiState.Authenticated) return@collect
-                _uiState.value = when (remoteState) {
-                    is RemoteSetupState.AwaitingApproval -> OnboardingUiState.QuickConnect(
-                        code = remoteState.code,
-                        status = R.string.onboarding_status_phone_setup,
-                    )
-
-                    // A final outcome lingers in the coordinator (process scope): it may
-                    // date from a provisioning that preceded a sign-out. Only honor it
-                    // if a session actually exists — otherwise this screen would navigate
-                    // to the library without a token.
-                    is RemoteSetupState.Done ->
-                        if (authRepository.currentSession() != null) {
-                            OnboardingUiState.Authenticated(remoteState.userName)
-                        } else {
-                            _uiState.value
-                        }
-
-                    RemoteSetupState.Idle,
-                    RemoteSetupState.Validating -> _uiState.value
-
-                    // A remote provisioning failure is surfaced: without this, the screen
-                    // stays silent and the user doesn't know the phone attempt failed.
-                    is RemoteSetupState.Failed -> when (remoteState.error) {
-                        WireErrors.INVALID_URL -> OnboardingUiState.ServerEntry(
-                            input = (_uiState.value as? OnboardingUiState.ServerEntry)?.input.orEmpty(),
-                            error = R.string.onboarding_error_invalid_address,
-                        )
-                        WireErrors.UNREACHABLE -> OnboardingUiState.ServerEntry(
-                            input = (_uiState.value as? OnboardingUiState.ServerEntry)?.input.orEmpty(),
-                            error = R.string.onboarding_error_server_unreachable,
-                        )
-                        WireErrors.QUICKCONNECT_UNAVAILABLE -> OnboardingUiState.QuickConnectUnavailable
-                        WireErrors.EXPIRED -> OnboardingUiState.QuickConnect(
-                            code = (_uiState.value as? OnboardingUiState.QuickConnect)?.code.orEmpty(),
-                            status = R.string.onboarding_status_code_expired,
-                            expired = true,
-                        )
-                        else -> OnboardingUiState.QuickConnect(
-                            code = (_uiState.value as? OnboardingUiState.QuickConnect)?.code.orEmpty(),
-                            status = R.string.onboarding_status_phone_failed,
-                            expired = true,
-                        )
-                    }
-                }
-            }
-        }
-    }
 
     fun onServerInputChange(value: String) {
         val current = _uiState.value

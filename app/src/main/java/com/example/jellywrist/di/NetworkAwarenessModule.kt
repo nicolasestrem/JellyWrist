@@ -37,7 +37,7 @@ object NetworkAwarenessModule {
     fun provideAppScope(): CoroutineScope = CoroutineScope(
         SupervisorJob() + Dispatchers.Default +
             // Last line of defense (GAP-011): an exception escaping a launch{} on this scope
-            // would otherwise kill the process — a failed remote command must never do that.
+            // would otherwise kill the process instead of logging cleanly.
             CoroutineExceptionHandler { _, t ->
                 Log.e("JellyWristAppScope", "Uncaught exception in appScope", t)
             },

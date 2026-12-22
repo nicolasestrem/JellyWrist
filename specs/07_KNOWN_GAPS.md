@@ -74,16 +74,6 @@
 - Owner: nicolasestrem
 - Status: OPEN — needs owner action (sign in on the test watch).
 
-### GAP-016 — Companion discovery is verified only on its failure paths
-- Type: verification gap
-- Description: `WearableWatchLink.discoverWatch()` combines `NodeClient.getConnectedNodes()` with the `CapabilityClient` query so the phone can distinguish "no watch connected", "connected without JellyWrist", and "connected but silent". The Data Layer reports connections, not pairings, so the first state deliberately does not claim the phone is unpaired: a paired watch that is off, asleep, or out of range lands there too. Only that first branch has been exercised on hardware: at the time, the test phone had no connected Wear OS device, so `NoWatchConnected` was the only outcome reachable on it. `Found` and `NodesWithoutApp` are covered by JVM tests against `FakeWatchLink` alone, as is the stale-status flag raised when a watch that once answered goes silent.
-- Evidence/sources: home screen renders "No watch is connected" on the test phone after `:mobile:installDebug`; the Wear device attached over adb was paired with a different handset at the time [VERIFIED 2026-09-03].
-- Why it matters: the `Node.getDisplayName()` values used in the "app missing" message, the nearby-over-cloud node preference, and the release-only resource-shrinker fix (`app/src/main/res/raw/keep.xml`) are all unexercised against a real pairing.
-- Work blocked: nothing; end-to-end companion provisioning cannot be verified until a watch is paired with the test phone.
-- Resolution needed: pair the watch with the test phone, install both debug APKs, and confirm the card reaches the configured state; then repeat with a release build to confirm the capability array survives resource shrinking.
-- Owner: nicolasestrem
-- Status: **OPEN**
-
 ### GAP-017 — A watch lost its session with no recorded cause
 - Type: correctness/observability defect
 - Description: The test watch was authenticated (screenshots show a populated
@@ -131,33 +121,6 @@
 - Owner: nicolasestrem
 - Status: RESOLVED in `43e57db`.
 
-### GAP-020 — Pin runs before the consent check (pre-existing; conflicts DEC-017)
-- Type: conformance defect (pre-existing)
-- Description: The pin flow performs the pin before the consent check runs, conflicting with
-  DEC-017's ordering rule that consent checks precede Room mutations
-  (`KeepOnWatchCoordinator.request(onAuthorized)`). The behaviour predates the 2026-12-15 review
-  that surfaced it.
-- Evidence/sources: Review pass 2026-12-15 @ head `c2ab7eb`; DEC-017 decision point 5 [REVIEW].
-- Why it matters: State is mutated for content the user may never consent to keep.
-- Work blocked: Nothing.
-- Resolution needed: Reorder the pin flow so the consent check gates the mutation.
-- Owner: nicolasestrem
-- Status: OPEN
-
-### GAP-021 — `PlayerScreen` uses `verticalScroll`, conflicting with DEC-017 scrollable discipline
-- Type: UI conformance defect
-- Description: The player screen scrolls via Compose `verticalScroll` instead of the DEC-017
-  `WatchScreenColumn` (`ScreenScaffold` + `TransformingLazyColumn`) discipline, and the scroll
-  container consumes rotary crown input on the empty state, where DEC-017 instead expects crown
-  volume and the empty-state quick links to work.
-- Evidence/sources: Review pass 2026-12-15 @ head `c2ab7eb`; DEC-017 decision point 3 [REVIEW].
-- Why it matters: Crown behaviour on the player deviates from the locked design.
-- Work blocked: Nothing.
-- Resolution needed: Migrate the player to the DEC-017 scrollable discipline (or record a
-  deliberate exception in a decision), then confirm crown behaviour on the empty state.
-- Owner: nicolasestrem
-- Status: OPEN
-
 ### GAP-022 — DEC-017 on-device acceptance is only partially verified
 - Type: verification gap
 - Description: Evidence from a physical Wear OS device (API 36): all 17 instrumented tests
@@ -197,6 +160,21 @@
 - 2026-08-07 update: Now applies to the lite flavor per DEC-007 (LOCKED via Q-002=B). Confirmation method unchanged: `installDebug` on the test watch.
 
 ## Recently resolved
+
+### GAP-016 — Companion discovery is verified only on its failure paths
+- Status: **RESOLVED (RETIRED BY REMOVAL)**
+- Resolution: Closed by `DEC-018` (2026-12-18), which completely removed the `:mobile` phone companion app, Wearable Data Layer transport, and `keep.xml` capability resources.
+- Date resolved: 2026-12-18
+
+### GAP-020 — Pin runs before the consent check (pre-existing; conflicts DEC-017)
+- Status: **RESOLVED**
+- Resolution: `CollectionDetailViewModel.togglePinned()` now passes `libraryRepository.setPinned(collectionId, true)` inside `KeepOnWatchCoordinator.request { ... }`, so dismissing consent leaves Room untouched; unpinning also schedules `syncControl.scheduleAutomaticOneShot()` for symmetric orphan purge. Covered by `CollectionDetailViewModelTest`.
+- Date resolved: 2026-12-18
+
+### GAP-021 — `PlayerScreen` uses `verticalScroll`, conflicting with DEC-017 scrollable discipline
+- Status: **RESOLVED**
+- Resolution: `PlayerScreen` now uses `WatchScreenColumn(rotaryScrollEnabled = false)` (`ScreenScaffold` + `TransformingLazyColumn`) for both active playback and the empty state, keeping `TimeText` and bezel padding aligned with `DEC-017` while routing rotary crown input exclusively to system volume.
+- Date resolved: 2026-12-18
 
 ### GAP-001 — PROJECT_GOAL text is workflow-example boilerplate
 - Type: scope ambiguity
