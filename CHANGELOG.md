@@ -83,6 +83,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **No protocol change through redirects (`DEC-020`)**: the shared HTTP client no longer follows
   redirects between HTTP and HTTPS.
 - **Touch target (`WO-V2`)**: `NowPlayingPill` is 48 dp tall instead of 44 dp.
+- **Duplicate disk read on the sync screen**: `SyncViewModel` read free space twice when opened, which
+  also made its unit test fail intermittently.
 - **`PRIVACY.md` accuracy**: Quick Connect is described as the only sign-in, the device details sent
   to the user's own server and the limits of signing out are stated, and the effective date is corrected.
 - **Post-onboarding deep links in `singleTask` activity (`MainActivity`, `JellyNav`, `AuthRepository`)**:

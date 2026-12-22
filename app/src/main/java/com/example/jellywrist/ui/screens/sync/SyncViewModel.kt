@@ -102,9 +102,10 @@ class SyncViewModel internal constructor(
     private val availableDiskBytesFlow: Flow<Long> = combine(
         trackDao.observeStoredBytes().distinctUntilChanged(),
         syncStateFlow
+            // Before distinctUntilChanged: the first real IDLE must not trigger a second read.
+            .onStart { emit(SyncState.IDLE) }
             .distinctUntilChanged()
-            .filter { it == SyncState.IDLE || it == SyncState.FAILED || it == SyncState.PAUSED }
-            .onStart { emit(SyncState.IDLE) },
+            .filter { it == SyncState.IDLE || it == SyncState.FAILED || it == SyncState.PAUSED },
     ) { stored, state -> stored to state }
         .mapLatest { deviceStorage.availableBytes() }
         .flowOn(Dispatchers.IO)
