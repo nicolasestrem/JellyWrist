@@ -71,4 +71,17 @@ class JellyTileTest {
         )
         assertEquals("Mix aléatoire", result)
     }
+
+    @Test
+    fun `signed-out tile asks to sign in even if a collection label is available`() {
+        assertEquals(TileContent.SignIn, JellyTile.resolveTileContent(signedIn = false, subtitle = "Morning Run"))
+    }
+
+    @Test
+    fun `signed-in tile offers to resume the resolved collection`() {
+        assertEquals(
+            TileContent.Resume("Morning Run"),
+            JellyTile.resolveTileContent(signedIn = true, subtitle = "Morning Run"),
+        )
+    }
 }

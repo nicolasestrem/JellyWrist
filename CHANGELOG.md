@@ -7,6 +7,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- **Approval before unencrypted HTTP (`DEC-020`)**: when no protocol is typed and the server only
+  answers over HTTP, sign-in waits for the user's approval on a screen showing the full address.
+  The Quick Connect screen shows the address in use and marks plain HTTP as not encrypted. HTTP
+  stays fully supported, and an address typed with `http://` skips the extra step.
+- **Ongoing Activity for downloads (`WO-V4`, `DEC-020`)**: a watch face icon leads back to the sync
+  screen while tracks are downloading (`androidx.wear:wear-ongoing`).
+- **Sign-in prompt on the tile (`WO-V9`, `DEC-020`)**: shown without a session and refreshed on
+  sign-in and sign-out.
 - **Open-source & Play Store compliance (`THIRD_PARTY_LICENSES.md`, `PRIVACY.md`, `SettingsLicensesScreen`)**:
   added complete third-party attribution and license texts (including verbatim GNU LGPL-3.0 + GPL-3.0
   for `org.jellyfin.sdk`, Apache-2.0, and MIT), an in-app **Settings → Open-source licenses** screen
@@ -72,6 +80,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the draw clamp and the persisted-preference clamp cannot drift.
 
 ### Fixed
+- **No protocol change through redirects (`DEC-020`)**: the shared HTTP client no longer follows
+  redirects between HTTP and HTTPS.
+- **Touch target (`WO-V2`)**: `NowPlayingPill` is 48 dp tall instead of 44 dp.
+- **`PRIVACY.md` accuracy**: Quick Connect is described as the only sign-in, the device details sent
+  to the user's own server and the limits of signing out are stated, and the effective date is corrected.
 - **Post-onboarding deep links in `singleTask` activity (`MainActivity`, `JellyNav`, `AuthRepository`)**:
   `AuthRepository` now exposes a live `hasSessionFlow` updated on bootstrap, Quick Connect sign-in,
   and sign-out; `MainActivity` passes both `initialHasSession` (keeping `SwipeDismissableNavHost`'s

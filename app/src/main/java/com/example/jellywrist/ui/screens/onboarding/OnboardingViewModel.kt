@@ -39,7 +39,13 @@ sealed interface OnboardingUiState {
     data object Validating : OnboardingUiState
 
     /** Quick Connect code displayed, awaiting approval. */
-    data class QuickConnect(val code: String, @StringRes val status: Int, val expired: Boolean = false) : OnboardingUiState
+    data class QuickConnect(
+        val code: String,
+        @StringRes val status: Int,
+        /** Full address in use, protocol included, so the choice is always visible (DEC-020). */
+        val serverUrl: String,
+        val expired: Boolean = false,
+    ) : OnboardingUiState
 
     /**
      * Quick Connect is disabled server-side or unreachable. Without a password fallback
@@ -56,6 +62,12 @@ sealed interface OnboardingUiState {
         val fingerprintSha256: String,
         val subject: String,
     ) : OnboardingUiState
+
+    /**
+     * The user typed no protocol and the server only answered over plain HTTP. Nothing but
+     * the public probe has been sent: sign-in waits for an explicit approval (DEC-020).
+     */
+    data class UnencryptedPrompt(val serverInput: String, val serverUrl: String) : OnboardingUiState
 
     /** Authenticated: navigation switches to the library. */
     data class Authenticated(val userName: String) : OnboardingUiState
@@ -105,8 +117,13 @@ class OnboardingViewModel @Inject constructor(
         viewModelScope.launch {
             when (val validation = serverRepository.validateServer(input)) {
                 is ServerValidation.Valid -> {
-                    baseUrl = validation.server.baseUrl
-                    startQuickConnect()
+                    val server = validation.server
+                    if (validation.protocolInferred && !server.isEncrypted) {
+                        _uiState.value = OnboardingUiState.UnencryptedPrompt(input, server.baseUrl)
+                    } else {
+                        baseUrl = server.baseUrl
+                        startQuickConnect()
+                    }
                 }
 
                 is ServerValidation.InvalidUrl ->
@@ -167,6 +184,20 @@ class OnboardingViewModel @Inject constructor(
         _uiState.value = OnboardingUiState.ServerEntry(prompt.serverInput)
     }
 
+    /** The user accepts plain HTTP for this server: sign-in continues on the address shown. */
+    fun acceptUnencrypted() {
+        val prompt = _uiState.value as? OnboardingUiState.UnencryptedPrompt ?: return
+        baseUrl = prompt.serverUrl
+        _uiState.value = OnboardingUiState.Validating
+        startQuickConnect()
+    }
+
+    /** The user declines plain HTTP: back to entry, nothing kept. */
+    fun rejectUnencrypted() {
+        val prompt = _uiState.value as? OnboardingUiState.UnencryptedPrompt ?: return
+        _uiState.value = OnboardingUiState.ServerEntry(prompt.serverInput)
+    }
+
     /**
      * Opens a Quick Connect request and polls its state until approval.
      *
@@ -189,6 +220,7 @@ class OnboardingViewModel @Inject constructor(
             _uiState.value = OnboardingUiState.QuickConnect(
                 code = handle.code,
                 status = R.string.onboarding_status_approve_code,
+                serverUrl = url,
             )
 
             try {
@@ -205,6 +237,7 @@ class OnboardingViewModel @Inject constructor(
                             _uiState.value = OnboardingUiState.QuickConnect(
                                 code = handle.code,
                                 status = R.string.onboarding_status_code_expired,
+                                serverUrl = url,
                                 expired = true,
                             )
 
@@ -214,6 +247,7 @@ class OnboardingViewModel @Inject constructor(
                             _uiState.value = OnboardingUiState.QuickConnect(
                                 code = handle.code,
                                 status = R.string.onboarding_status_connection_lost,
+                                serverUrl = url,
                                 expired = true,
                             )
                     }
@@ -224,6 +258,7 @@ class OnboardingViewModel @Inject constructor(
                 _uiState.value = OnboardingUiState.QuickConnect(
                     code = handle.code,
                     status = R.string.onboarding_status_unexpected_failure,
+                    serverUrl = url,
                     expired = true,
                 )
             }
@@ -254,6 +289,7 @@ class OnboardingViewModel @Inject constructor(
             is AuthResult.QuickConnectExpired -> OnboardingUiState.QuickConnect(
                 code = "",
                 status = R.string.onboarding_status_request_expired,
+                serverUrl = baseUrl.orEmpty(),
                 expired = true,
             )
 

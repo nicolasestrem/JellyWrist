@@ -218,7 +218,7 @@ Jellyfin endpoints consumed by the app [VERIFIED: PLAN.md §3.3]:
 - **TLS:** Public certificates validated by default. Self-signed certificates handled via opt-in certificate pinning (per-server, explicit user action). Global TLS bypass is never used (DEC-006).
 - **Token handling:** Access token stored in `EncryptedSharedPreferences` backed by hardware-backed Keystore. Token never persisted in Room, shared preferences (non-encrypted), logs, or files.
 - **Storage:** All downloaded files in app-private `filesDir` — inaccessible to other apps without root.
-- **Network:** All Jellyfin communication over HTTPS where available; HTTP allowed only for local network discovery (UDP 7359 + manual URL entry for LAN servers).
+- **Network:** All Jellyfin communication over HTTPS where available; HTTP allowed only for local network discovery (UDP 7359 + manual URL entry for LAN servers). Plain HTTP the user did not type is used only after their approval, and the address in use is shown with its protocol (DEC-020).
 - **Permissions:** No storage permissions requested. Only `INTERNET`, `WAKE_LOCK`, `FOREGROUND_SERVICE` (types `dataSync` + `mediaPlayback`), `POST_NOTIFICATIONS`.
 - **No analytics/tracking:** No third-party analytics, no telemetry SDKs, no advertising identifiers.
 

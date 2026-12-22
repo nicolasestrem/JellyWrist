@@ -8,8 +8,11 @@ import com.example.jellywrist.support.FakeSettingsRepository
 import com.example.jellywrist.support.FakeTokenStore
 import com.example.jellywrist.support.OkHttpJellyfinAuthBackend
 import com.example.jellywrist.sync.PeriodicSyncArmer
+import androidx.lifecycle.viewModelScope
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -63,6 +66,68 @@ class OnboardingViewModelTest {
 
         assertEquals(OnboardingUiState.Authenticated("Avery"), state)
         assertEquals(1, viewModelArms)
+    }
+
+    @Test
+    fun `http the user did not type waits for approval before Quick Connect`() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val viewModel = viewModel()
+        enqueueSuccessfulQuickConnect()
+        val typed = baseUrl.removePrefix("http://")
+
+        viewModel.onServerInputChange(typed)
+        viewModel.submitServer()
+        val prompt = viewModel.uiState.first { it is OnboardingUiState.UnencryptedPrompt }
+        advanceUntilIdle()
+
+        assertEquals(OnboardingUiState.UnencryptedPrompt(serverInput = typed, serverUrl = baseUrl), prompt)
+        assertEquals(prompt, viewModel.uiState.value)
+        assertQuickConnectNotRequested()
+
+        viewModel.acceptUnencrypted()
+        val state = viewModel.uiState.first { it is OnboardingUiState.Authenticated }
+        assertEquals(OnboardingUiState.Authenticated("Avery"), state)
+    }
+
+    @Test
+    fun `refusing unencrypted http returns to the typed address without signing in`() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val viewModel = viewModel()
+        enqueueSuccessfulQuickConnect()
+        val typed = baseUrl.removePrefix("http://")
+
+        viewModel.onServerInputChange(typed)
+        viewModel.submitServer()
+        viewModel.uiState.first { it is OnboardingUiState.UnencryptedPrompt }
+        viewModel.rejectUnencrypted()
+        advanceUntilIdle()
+
+        assertEquals(OnboardingUiState.ServerEntry(typed), viewModel.uiState.value)
+        assertQuickConnectNotRequested()
+    }
+
+    @Test
+    fun `http the user typed goes straight to a code that shows the address`() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val viewModel = viewModel()
+        server.enqueue(jsonResponse(publicInfoJson()))
+        server.enqueue(jsonResponse(quickConnectJson(authenticated = false)))
+
+        viewModel.onServerInputChange(baseUrl)
+        viewModel.submitServer()
+        val state = viewModel.uiState.first {
+            it is OnboardingUiState.QuickConnect || it is OnboardingUiState.UnencryptedPrompt
+        }
+
+        assertEquals(baseUrl, (state as OnboardingUiState.QuickConnect).serverUrl)
+        // Leaves the entry of a later poll unanswered on purpose: stop polling here.
+        viewModel.viewModelScope.cancel()
+    }
+
+    /** Every request that reached the server so far was the public, credential-free probe. */
+    private fun assertQuickConnectNotRequested() {
+        val paths = generateSequence { server.takeRequest(0, TimeUnit.MILLISECONDS) }.map { it.path }.toList()
+        assertEquals(emptyList<String?>(), paths.filter { it?.contains("QuickConnect") == true })
     }
 
     private fun viewModel() = OnboardingViewModel(

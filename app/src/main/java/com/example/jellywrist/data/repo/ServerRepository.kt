@@ -30,14 +30,22 @@ data class ServerInfo(
     val id: String?,
     /** `true` if the installation wizard is finished (server usable). */
     val startupWizardCompleted: Boolean,
-)
+) {
+    /** `false` over plain HTTP: the UI must say so before and during sign-in (DEC-020). */
+    val isEncrypted: Boolean get() = baseUrl.startsWith("https://")
+}
 
 /**
  * Result of validating a server input.
  */
 sealed interface ServerValidation {
-    /** URL normalized and then successfully validated. */
-    data class Valid(val server: ServerInfo) : ServerValidation
+    /**
+     * URL normalized and then successfully validated.
+     *
+     * [protocolInferred] is `true` when the user typed no protocol and probing picked one:
+     * an unencrypted result must then be approved, never used silently (DEC-020).
+     */
+    data class Valid(val server: ServerInfo, val protocolInferred: Boolean = false) : ServerValidation
 
     /** The input cannot be normalized into a usable URL. */
     data class InvalidUrl(val input: String) : ServerValidation
@@ -80,7 +88,8 @@ class ServerRepository @Inject constructor(
      * proposal (DEC-006). Continuing to `http://` would amount to silently downgrading
      * the connection of a server that exposes both, bypassing certificate approval.
      * The HTTP fallback is only legitimate when nothing is listening over TLS (connection
-     * refused, timeout, unknown host).
+     * refused, timeout, unknown host), and the result then carries
+     * [ServerValidation.Valid.protocolInferred] so the UI asks before using it (DEC-020).
      */
     suspend fun validateServer(rawUrl: String): ServerValidation {
         val candidates = UrlNormalizer.candidates(rawUrl)
@@ -99,6 +108,7 @@ class ServerRepository @Inject constructor(
                         id = info.id,
                         startupWizardCompleted = info.startupWizardCompleted ?: true,
                     ),
+                    protocolInferred = !UrlNormalizer.hasExplicitScheme(rawUrl),
                 )
             } catch (e: CancellationException) {
                 throw e // never swallow cancellation (preserves message/cause)

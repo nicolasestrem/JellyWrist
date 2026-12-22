@@ -65,7 +65,7 @@ class JellyDownloadService : DownloadService(
         } else {
             null
         }
-        return notificationHelper.buildProgressNotification(
+        val notification = notificationHelper.buildProgressNotification(
             this,
             R.drawable.ic_launcher_monochrome,
             openApp,
@@ -73,6 +73,11 @@ class JellyDownloadService : DownloadService(
             downloads,
             notMetRequirements,
         )
+        return if (DownloadOngoingActivity.isActive(downloads.map { it.state }, notMetRequirements)) {
+            DownloadOngoingActivity.attach(this, NOTIFICATION_ID, notification, openApp)
+        } else {
+            notification
+        }
     }
 
     companion object {

@@ -37,6 +37,9 @@ object NetworkModule {
             // timeout would fail syncs that would have succeeded.
             .connectTimeout(30.seconds.toJavaDuration())
             .readTimeout(60.seconds.toJavaDuration())
+            // A redirect must not swap the protocol the user saw and accepted, in either
+            // direction (DEC-020). Same-protocol redirects are still followed.
+            .followSslRedirects(false)
             .sslSocketFactory(trustManager.sslContext().socketFactory, trustManager)
             .build()
     }

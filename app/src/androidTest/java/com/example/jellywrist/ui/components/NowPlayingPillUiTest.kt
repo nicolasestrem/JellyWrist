@@ -1,11 +1,12 @@
 package com.example.jellywrist.ui.components
 
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
-
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.jellywrist.R
@@ -42,6 +43,7 @@ class NowPlayingPillUiTest {
 
         composeRule.onNodeWithContentDescription(openPlayerLabel)
             .assertIsDisplayed()
+            .assertHeightIsAtLeast(48.dp)
             .performClick()
         assertEquals(1, clicks)
 

@@ -26,10 +26,10 @@ import androidx.wear.compose.material3.Text
 import com.example.jellywrist.R
 
 /**
- * Compact (`<= 48.dp`) clickable pill displayed at the top of drilldown screens when a playback
+ * Compact clickable pill displayed at the top of drilldown screens when a playback
  * queue is active, bringing the user to the full-screen Player in 1 tap.
  *
- * Accessibility: the control navigates to the Player, so its semantics carry the localized
+ * Accessibility: 48 dp tall, the minimum Wear OS touch target (WO-V2). The control navigates to the Player, so its semantics carry the localized
  * open-player label (GAP-019). The leading glyph only visualises playback state and stays
  * decorative — it must not advertise Play/Pause.
  */
@@ -49,7 +49,7 @@ fun NowPlayingPill(
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
-            .height(44.dp)
+            .height(48.dp)
             .semantics { contentDescription = openPlayerDescription },
         colors = ButtonDefaults.filledTonalButtonColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
