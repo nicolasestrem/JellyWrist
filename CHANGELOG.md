@@ -105,10 +105,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `mobile/` module, `app/.../companion/`, `Wire.kt` wire protocol, `play-services-wearable`,
   `kotlinx-coroutines-play-services`, `kotlinx-serialization-json` direct dependency, `wear.xml` /
   `keep.xml`, and mobile APK upload CI steps.
-- **Unauthorized AI workflow & dead code**: deleted `.github/workflows/claude.yml`, unused
-  `data/jellyfin/CodecSupport.kt`, `BuildInfo.kt`, `ArtistBatch.kt`, `LibraryRepository.observeAllTracks()` /
-  `refreshSongs()`, `PlayerController.release()`, and unused `wear-ongoing` / `media3-datasource-okhttp`
-  catalog entries.
+- **Dead code & unused catalog entries**: removed unused `data/jellyfin/CodecSupport.kt`,
+  `BuildInfo.kt`, `ArtistBatch.kt`, `LibraryRepository.observeAllTracks()` / `refreshSongs()`,
+  `PlayerController.release()`, and unused `wear-ongoing` / `media3-datasource-okhttp` catalog
+  entries.
 - **Production test-only constructor**: dropped `LibraryRepository`'s secondary constructor and its
   private `NoOpSyncControl`; JVM tests now pass an explicit `SyncControl` double (`support/FakeSyncControl`
   or their own recording double).

@@ -66,7 +66,7 @@ Every dependency and plugin version is declared in the version catalog; no build
 - **Test suites**: JVM unit suites in `:app` cover server discovery/normalization, auth and session cache, TLS certificate fetching/pinning + OkHttp hostname verification, `JellyDataSource` HTTP Range resume, sync plan/budget/engine/reconciler, download mapping/queue/resume, network policy, keep-on-watch, library repository, local data reset, Tile subtitle resolution, deep-link guard, and UI ViewModels. Instrumented suites cover the Room v1→v2 migration, `CollectionTrackDao.observeStateCounts()` SQL aggregation, the encrypted token store on the Android Keystore, and Wear Compose screen rendering [VERIFIED: `app/src/test`, `app/src/androidTest`].
 - **First public release**: version `0.0.1` (versionCode 1), MIT licensed, from the single reviewed root commit. No signed release or store listing has been published [VERIFIED: module build files, `LICENSE`, `specs/09_PUBLIC_RELEASE_AUDIT.md`].
 - **No crash reporting, analytics, or monitoring** is instrumented [VERIFIED: source tree scan].
-- **Only the Android CI workflow is published**; earlier agent workflows were removed before publication [VERIFIED: `.github/workflows/` listing, `specs/09_PUBLIC_RELEASE_AUDIT.md`].
+- **GitHub Actions workflows**: `.github/workflows/android.yml` (Android CI) and `.github/workflows/claude.yml` (owner-approved Claude Code PR assistant workflow) [VERIFIED: `.github/workflows/` listing].
 - **Verified commands** (from `AGENTS.md`, consistent with CI): `.\gradlew.bat assembleDebug`, `.\gradlew.bat testDebugUnitTest`, `.\gradlew.bat lint`, `.\gradlew.bat connectedDebugAndroidTest` (requires a Wear OS emulator or watch), `.\gradlew.bat installDebug`.
 
 ## Constraints
@@ -74,7 +74,7 @@ Every dependency and plugin version is declared in the version catalog; no build
 - **English documentation convention** — specs, PLAN.md, CHANGELOG.md, and KDoc are written in English; code identifiers are English. `AGENTS.md` [VERIFIED: `AGENTS.md`].
 - **Version catalog rule** — all dependency/plugin versions live in `gradle/libs.versions.toml`; hardcoding versions in build scripts is forbidden. `AGENTS.md` [VERIFIED: `gradle/libs.versions.toml` usage].
 - **compileSdk 37 CI gotcha** — CI must provision `platforms;android-37.0` via absolute-path sdkmanager because that SDK package is not preinstalled on GitHub runners. `AGENTS.md` [VERIFIED: workflow file].
-- **Wear OS 5+ watch** (minSdk 34); the shared library and phone companion support minSdk 26 [VERIFIED: module build files].
+- **Wear OS 5+ watch** (`minSdk = 34`, single `:app` module) [VERIFIED: `app/build.gradle.kts`].
 - **Hilt DI** — mandatory; no manual service locators or other DI frameworks. DEC-006 [LOCKED].
 - **No transcoding in v1** — unsupported codecs detected and flagged, not transcoded. DEC-004 [LOCKED].
 - **Room migration discipline** — versioned migrations with instrumented tests; no destructive fallback in release. DEC-009 / REQ-012 [LOCKED].

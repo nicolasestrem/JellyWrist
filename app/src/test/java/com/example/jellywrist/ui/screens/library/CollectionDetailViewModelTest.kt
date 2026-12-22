@@ -23,11 +23,16 @@ import com.example.jellywrist.ui.error.UiError
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -215,6 +220,7 @@ class CollectionDetailViewModelTest {
             vm.confirmConsent()
             val pinned = awaitMatching { it.pinned && it.consentPrompt == null }
             assertTrue(pinned.pinned)
+            syncControl.awaitSyncNowCount(1)
             assertEquals(listOf(true to false), syncControl.syncNowCalls)
 
             // Unpinning does not prompt, does not call syncNow, and schedules automatic orphan purge.
@@ -222,6 +228,7 @@ class CollectionDetailViewModelTest {
             val unpinned = awaitMatching { !it.pinned }
             assertFalse(unpinned.pinned)
             assertNull(unpinned.consentPrompt)
+            syncControl.awaitAutomaticOneShotCount(1)
             assertEquals(1, syncControl.syncNowCalls.size)
             assertEquals(1, syncControl.automaticOneShotCalls)
 
@@ -257,15 +264,44 @@ class CollectionDetailViewModelTest {
     }
 
     private class RecordingSyncControl : SyncControl {
-        val syncNowCalls = mutableListOf<Pair<Boolean, Boolean>>()
-        var automaticOneShotCalls = 0
+        private val _syncNowCalls = MutableStateFlow<List<Pair<Boolean, Boolean>>>(emptyList())
+        private val _automaticOneShotCalls = MutableStateFlow(0)
+
+        val syncNowCalls: List<Pair<Boolean, Boolean>> get() = _syncNowCalls.value
+        val automaticOneShotCalls: Int get() = _automaticOneShotCalls.value
 
         override suspend fun syncNow(allowMetered: Boolean, allowLowBattery: Boolean) {
-            syncNowCalls.add(allowMetered to allowLowBattery)
+            _syncNowCalls.update { it + (allowMetered to allowLowBattery) }
         }
 
         override suspend fun scheduleAutomaticOneShot() {
-            automaticOneShotCalls++
+            _automaticOneShotCalls.update { it + 1 }
+        }
+
+        suspend fun awaitSyncNowCount(count: Int) {
+            val reached = withContext(Dispatchers.Default) {
+                withTimeoutOrNull(5_000) {
+                    _syncNowCalls.first { it.size >= count }
+                }
+            }
+            if (reached == null) {
+                throw AssertionError(
+                    "Timed out waiting for syncNowCalls size >= $count (actual: ${_syncNowCalls.value.size})",
+                )
+            }
+        }
+
+        suspend fun awaitAutomaticOneShotCount(count: Int) {
+            val reached = withContext(Dispatchers.Default) {
+                withTimeoutOrNull(5_000) {
+                    _automaticOneShotCalls.first { it >= count }
+                }
+            }
+            if (reached == null) {
+                throw AssertionError(
+                    "Timed out waiting for automaticOneShotCalls >= $count (actual: ${_automaticOneShotCalls.value})",
+                )
+            }
         }
     }
 

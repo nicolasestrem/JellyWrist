@@ -50,7 +50,7 @@ release is published under the MIT License with `Copyright (c) 2026 nicolasestre
 
 | Severity | Finding | Disposition |
 |---|---|---|
-| Critical | `.github/workflows/claude.yml` reintroduced an unguarded comment-triggered AI workflow with `CLAUDE_CODE_OAUTH_TOKEN`, `id-token: write`, and unpinned tags | Deleted `.github/workflows/claude.yml`. Remote branch deletion and secret revocation are flagged for owner execution on GitHub. |
+| Info | `.github/workflows/claude.yml` runs Claude Code on `@claude` mentions using `CLAUDE_CODE_OAUTH_TOKEN` | Explicitly retained as-is by owner decision (2026-12-22). |
 | High | Google Play rejects `com.example.*` package IDs and non-throwing `X509TrustManager` implementations (`CertificateFetcher`) | Updated `applicationId` to `com.leophir.jellywrist` (`DEC-019`) and refactored `CertificateFetcher` to unconditionally throw `CertificateObservedException` (`CertificateException`) immediately upon observing the certificate chain. |
 | High | `org.jellyfin.sdk:jellyfin-core:1.8.12` is GNU LGPL-3.0 while `META-INF` license notices are excluded from packaging | Added `THIRD_PARTY_LICENSES.md` (with verbatim MIT, Apache-2.0, GPL-3.0, and LGPL-3.0 texts + LGPL-3.0 §4 relinking notice) and an in-app **Settings → Open-source licenses** screen (`SettingsLicensesScreen`). Removing `:mobile` (`DEC-018`) also eliminated the proprietary `play-services-wearable` dependency. |
 | Medium | Auto Backup defaulted to `true` and only excluded `jellywrist_auth.xml` | Disabled Auto Backup (`android:allowBackup="false"`) and excluded `sharedpref`, `database`, and `file` domains in `auth_backup_rules.xml` and `auth_data_extraction_rules.xml`. |
