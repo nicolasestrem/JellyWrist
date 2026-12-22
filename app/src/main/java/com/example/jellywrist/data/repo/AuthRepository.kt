@@ -12,6 +12,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.api.client.exception.InvalidStatusException
@@ -57,6 +60,15 @@ class AuthRepository @Inject constructor(
 
     @Volatile
     private var cachedBootstrap: AuthBootstrapResult? = null
+
+    private val _hasSessionFlow = MutableStateFlow(false)
+
+    /**
+     * Live authentication state updated atomically on initial bootstrap, Quick Connect
+     * sign-in, and sign-out so long-lived `singleTask` observers (`MainActivity` / `JellyNav`)
+     * react immediately to mid-session authentication changes without polling Keystore.
+     */
+    val hasSessionFlow: StateFlow<Boolean> = _hasSessionFlow.asStateFlow()
 
     /**
      * Loads the persisted session on [Dispatchers.IO] so later [currentSession] calls are
@@ -190,6 +202,7 @@ class AuthRepository @Inject constructor(
         tokenStore.clear()
         synchronized(bootstrapLock) {
             cachedBootstrap = AuthBootstrapResult.SignedOut()
+            _hasSessionFlow.value = false
         }
     }
 
@@ -215,6 +228,7 @@ class AuthRepository @Inject constructor(
         tokenStore.save(session)
         synchronized(bootstrapLock) {
             cachedBootstrap = AuthBootstrapResult.Authenticated(session)
+            _hasSessionFlow.value = true
         }
         return AuthResult.Success(session)
     }
@@ -238,6 +252,7 @@ class AuthRepository @Inject constructor(
             },
         )
         cachedBootstrap = it
+        _hasSessionFlow.value = it is AuthBootstrapResult.Authenticated
     }
 
     private companion object {

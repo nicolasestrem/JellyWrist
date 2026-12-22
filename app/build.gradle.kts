@@ -132,6 +132,9 @@ dependencies {
     implementation(libs.wear.compose.navigation)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
+    // Hilt 2.61's aggregating javac processor transitively pulls kotlin-metadata-jvm 2.3.x
+    // (max metadata 2.4.0); keep it aligned with the catalog Kotlin 2.5+ compiler.
+    ksp(libs.kotlin.metadata.jvm)
     implementation(libs.jellyfin.core)
     runtimeOnly(libs.slf4j.nop)
     implementation(libs.kotlinx.coroutines.core)

@@ -81,6 +81,13 @@ class CertificateFetcherTest {
     }
 
     @Test
+    fun `CertificateFetcher propagates transport failure when no certificate is presented`() = runTest {
+        val closedPort = java.net.ServerSocket(0).use { it.localPort }
+        val result = CertificateFetcher().fetch("https://localhost:$closedPort")
+        assertTrue(result.isFailure)
+    }
+
+    @Test
     fun `OkHttpClient with PinningTrustManager rejects unpinned self-signed and accepts matching pin`() {
         val pinRegistry = PinRegistry()
         val trustManager = PinningTrustManager.create { pinRegistry.pins }

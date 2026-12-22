@@ -5,15 +5,20 @@ import com.example.jellywrist.data.auth.AuthSession
 import com.example.jellywrist.data.auth.SessionLoadResult
 import com.example.jellywrist.data.auth.TokenStore
 import com.example.jellywrist.data.jellyfin.JellyfinBackend
+import com.example.jellywrist.support.OkHttpJellyfinAuthBackend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.runTest
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
 import org.jellyfin.sdk.api.client.ApiClient
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -118,5 +123,48 @@ class AuthSessionCacheTest {
         }
 
         assertEquals(1, store.loads)
+    }
+
+    @Test
+    fun `hasSessionFlow updates reactively across signed-out bootstrap, Quick Connect sign-in, and sign-out`() = runTest {
+        val mockServer = MockWebServer()
+        mockServer.start()
+        try {
+            val store = CountingTokenStore(SessionLoadResult.Empty)
+            val repository = AuthRepository(OkHttpJellyfinAuthBackend(), store)
+
+            assertFalse(repository.hasSessionFlow.value)
+            repository.awaitBootstrap()
+            assertFalse(repository.hasSessionFlow.value)
+
+            mockServer.enqueue(
+                MockResponse()
+                    .setResponseCode(200)
+                    .setHeader("Content-Type", "application/json")
+                    .setBody(
+                        """
+                        {
+                          "User": {
+                            "Id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+                            "Name": "Avery",
+                            "HasPassword": true,
+                            "HasConfiguredPassword": true,
+                            "HasConfiguredEasyPassword": false
+                          },
+                          "AccessToken": "token-xyz",
+                          "ServerId": "server-1"
+                        }
+                        """.trimIndent(),
+                    ),
+            )
+            val baseUrl = mockServer.url("/").toString().removeSuffix("/")
+            repository.authenticateWithQuickConnect(baseUrl, "secret-abc")
+            assertTrue("hasSessionFlow must flip true immediately after Quick Connect", repository.hasSessionFlow.value)
+
+            repository.signOut()
+            assertFalse("hasSessionFlow must flip false immediately on signOut", repository.hasSessionFlow.value)
+        } finally {
+            mockServer.shutdown()
+        }
     }
 }

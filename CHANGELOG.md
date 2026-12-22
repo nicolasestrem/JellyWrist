@@ -62,8 +62,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `RANDOM_PRESETS = [50, 100, 150, 200]` (`RANDOM_MAX_COUNT = 200`, replacing `500`), and
   `SyncEngine` sorts pinned collections with `!localOnly` first so user-selected playlists take
   budget priority ahead of the local random mix.
-- **Toolchain alignment**: aligned `gradle/libs.versions.toml` to `kotlin = 2.4.21`, `ksp = 2.3.14`,
-  `hilt = 2.60.1`, and `coil = 3.6.3` while preserving `compileSdk = 37`.
+- **Toolchain alignment**: aligned `gradle/libs.versions.toml` to `kotlin = 2.5.0` (with
+  `kotlin-metadata-jvm` pinned to `version.ref = "kotlin"` on `ksp` for Hilt 2.61 metadata reading),
+  `ksp = 2.3.14`, `hilt = 2.61`, and `coil = 3.6.3` while preserving `compileSdk = 37`.
 - **EN/FR localization parity**: updated English and French string resources (`values/strings.xml`,
   `values-fr/strings.xml`) for all redesigned screens, status labels, and classified errors.
 - **Single source for random-mix bounds**: `LibraryRepository.RANDOM_MIN_COUNT` / `RANDOM_DEFAULT_COUNT` /
@@ -71,10 +72,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the draw clamp and the persisted-preference clamp cannot drift.
 
 ### Fixed
+- **Post-onboarding deep links in `singleTask` activity (`MainActivity`, `JellyNav`, `AuthRepository`)**:
+  `AuthRepository` now exposes a live `hasSessionFlow` updated on bootstrap, Quick Connect sign-in,
+  and sign-out; `MainActivity` passes both `initialHasSession` (keeping `SwipeDismissableNavHost`'s
+  `startDestination` static) and live `hasSession` to `JellyNav`, and `evaluateDeepLink` waits for the
+  nav graph to leave `onboarding` so Tile/notification deep links (`player`, `sync`) work immediately
+  after first-run sign-in without recreating the activity.
 - **TLS probe TrustManager & Play Store security check (`CertificateFetcher`)**: probe
-  `X509TrustManager` now unconditionally throws `CertificateObservedException` (`CertificateException`)
-  immediately upon capturing the server's certificate chain, aborting the handshake cleanly and
-  eliminating the `UnsafeTrustManager` pattern.
+  `X509TrustManager` now records the presented chain directly before unconditionally throwing
+  `CertificateObservedException` (`CertificateException`), aborting the handshake cleanly, eliminating
+  the `UnsafeTrustManager` pattern, and avoiding reliance on JNI exception cause wrapping.
 - **Pin consent ordering (`GAP-020`) & symmetric unpin purge**: `CollectionDetailViewModel.togglePinned()`
   now gates `libraryRepository.setPinned(collectionId, true)` inside `KeepOnWatchCoordinator.request`
   so dismissing consent leaves Room untouched, and `LibraryRepository.setPinned(..., false)` schedules

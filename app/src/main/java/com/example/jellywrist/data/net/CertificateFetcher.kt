@@ -24,18 +24,18 @@ data class PresentedCertificate(
  * observed, ensuring [CertificateFetcher]'s [X509TrustManager] **never** accepts a connection
  * or returns normally (DEC-006; avoids Google Play's `UnsafeTrustManager` anti-pattern).
  */
-private class CertificateObservedException(
-    val chain: Array<out X509Certificate>,
-) : CertificateException("Server certificate chain captured; aborting probe handshake")
+private class CertificateObservedException :
+    CertificateException("Server certificate chain captured; aborting probe handshake")
 
 /**
  * Retrieves the leaf certificate presented by a server, **without ever trusting
  * it** (PLAN.md §3.1: the user sees the fingerprint and decides).
  *
- * The probe [X509TrustManager] unconditionally throws [CertificateException]: it captures
+ * The probe [X509TrustManager] unconditionally throws [CertificateException]: it records
  * the presented chain during `ServerHello` and immediately aborts the TLS handshake before
- * any session completes or application byte is exchanged. Confined to this single probe
- * socket — never installed on an HTTP client (DEC-006).
+ * any session completes or application byte is exchanged. Recording the chain prior to
+ * throwing also avoids relying on Android Conscrypt's JNI exception cause wrapping.
+ * Confined to this single probe socket — never installed on an HTTP client (DEC-006).
  */
 @Singleton
 class CertificateFetcher @Inject constructor() {
@@ -47,6 +47,7 @@ class CertificateFetcher @Inject constructor() {
             val host = uri.host ?: error("Missing host in $baseUrl")
             val port = uri.port.takeIf { it > 0 } ?: DEFAULT_HTTPS_PORT
 
+            var observedChain: Array<X509Certificate>? = null
             val observer = object : X509TrustManager {
                 override fun checkClientTrusted(
                     chain: Array<out X509Certificate>,
@@ -59,7 +60,8 @@ class CertificateFetcher @Inject constructor() {
                     chain: Array<out X509Certificate>,
                     authType: String,
                 ) {
-                    throw CertificateObservedException(chain)
+                    observedChain = Array(chain.size) { index -> chain[index] }
+                    throw CertificateObservedException()
                 }
 
                 override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
@@ -67,21 +69,21 @@ class CertificateFetcher @Inject constructor() {
 
             val ctx = SSLContext.getInstance("TLS")
             ctx.init(null, arrayOf(observer), null)
-            val capturedChain: Array<out X509Certificate> = try {
+            var handshakeCompletedNormally = false
+            try {
                 (ctx.socketFactory.createSocket(host, port) as SSLSocket).use { socket ->
                     socket.soTimeout = HANDSHAKE_TIMEOUT_MS
                     socket.startHandshake()
+                    handshakeCompletedNormally = true
                 }
-                error("Probe handshake unexpectedly succeeded without throwing")
             } catch (e: Exception) {
-                val observed = generateSequence<Throwable>(e) { it.cause }
-                    .filterIsInstance<CertificateObservedException>()
-                    .firstOrNull()
-                    ?: throw e
-                observed.chain
+                // If no server certificate was observed before the failure (e.g. connect
+                // refusal, timeout, or non-TLS endpoint), surface the underlying transport error.
+                if (observedChain == null) throw e
             }
+            check(!handshakeCompletedNormally) { "Probe handshake unexpectedly succeeded without throwing" }
 
-            val leaf = capturedChain.firstOrNull() ?: error("No certificate presented")
+            val leaf = observedChain?.firstOrNull() ?: error("No certificate presented")
             PresentedCertificate(
                 sha256Hex = PinningTrustManager.sha256Hex(leaf),
                 subject = leaf.subjectX500Principal.name,
