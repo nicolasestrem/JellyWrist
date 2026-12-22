@@ -41,6 +41,7 @@ class HubViewModelTest {
     private lateinit var syncBlockerFlow: MutableStateFlow<String?>
     private lateinit var isUnmeteredFlow: MutableStateFlow<Boolean>
     private lateinit var isChargingFlow: MutableStateFlow<Boolean>
+    private lateinit var transferringFlow: MutableStateFlow<Boolean>
 
     @Before
     fun setUp() {
@@ -53,6 +54,7 @@ class HubViewModelTest {
         syncBlockerFlow = MutableStateFlow(null)
         isUnmeteredFlow = MutableStateFlow(true)
         isChargingFlow = MutableStateFlow(true)
+        transferringFlow = MutableStateFlow(false)
     }
 
     @After
@@ -69,6 +71,7 @@ class HubViewModelTest {
         syncBlockerFlow = syncBlockerFlow,
         isUnmeteredFlow = isUnmeteredFlow,
         isChargingFlow = isChargingFlow,
+        transferringFlow = transferringFlow,
         baseUrlProvider = { "https://jellyfin.example.com" },
     )
 
@@ -185,13 +188,21 @@ class HubViewModelTest {
             isChargingFlow.value = true
             trackDao.updateState("t2", TrackState.DOWNLOADING)
             val downloading = awaitMatching {
-                it.pinnedCollections.singleOrNull()?.status is CollectionSyncStatus.Downloading
+                it.pinnedCollections.singleOrNull()?.status is CollectionSyncStatus.Downloading &&
+                    it.syncStatus == HubSyncStatus.QUEUED
             }
             assertEquals(
                 CollectionSyncStatus.Downloading(done = 1, total = 2),
                 downloading.pinnedCollections.single().status,
             )
-            assertEquals(HubSyncStatus.SYNCING, downloading.syncStatus)
+            // Queued so far: Room keeps DOWNLOADING on a paused track, so only the live state
+            // means "syncing".
+            transferringFlow.value = true
+            awaitMatching { it.syncStatus == HubSyncStatus.SYNCING }
+            transferringFlow.value = false
+            isUnmeteredFlow.value = false
+            awaitMatching { it.syncStatus == HubSyncStatus.WAITING_WIFI }
+            isUnmeteredFlow.value = true
 
             // Pending budget -> WaitingForSpace.
             trackDao.updateState("t2", TrackState.PENDING_BUDGET)
