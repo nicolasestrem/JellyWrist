@@ -40,22 +40,39 @@
 - Description: Android 12+ forbids a foreground-service start from a process that is not
   visible. `ReconWorker` runs as background work, so the periodic pass can register downloads
   in the Media3 index but frequently cannot start `JellyDownloadService` to move them. Media3
-  has the same limit and handles it the same way: `DownloadManagerHelper.restartService()`
-  catches the `IllegalStateException` and waits for its `Scheduler`.
+  has the same limit: `DownloadManagerHelper.restartService()` catches the
+  `IllegalStateException` and logs it.
 - Evidence/sources: `androidx.media3.exoplayer.offline.DownloadService` (1.7.1) sources, the
   `restartService()` catch blocks; the 2026-09-03 sync fix pass.
 - Why it matters: DEC-005's hybrid WorkManager + foreground-service model depends on the
   service actually running. Bytes only move while it does.
-- Mitigation in place: the enqueue itself is now durable and never fails for this reason; the
-  `WorkManagerScheduler` returned by `JellyDownloadService.getScheduler()` restarts the service
-  when requirements are met, and `MainActivity.onStart` starts it for any pending download the
-  moment the user opens the app.
-- Residual risk: on a watch left undocked and unopened, a periodic pass may enqueue without
-  downloading until requirements are met or the app is next opened. Needs measurement over a
+- Mitigation in place: the enqueue itself is durable and never fails for this reason;
+  `MainActivity.onStart` starts the service for any pending download the moment the user opens
+  the app; charging dips under 30 s no longer stop a running service (`withUndockGrace`); and
+  `ForegroundStartGate` skips the start that Android 15+ turns into a crash after a restart.
+- Correction (2026-12-22): this entry used to count `JellyDownloadService.getScheduler()` as a
+  mitigation. Media3 1.7.1 never calls it on Android 12+ (`DownloadService.onCreate` passes a
+  `null` scheduler), so it has no effect at `minSdk` 34.
+- Residual risk: after a real undock and redock, a watch restart, the 6-hour cap or a periodic
+  pass, nothing restarts the service until the app is next opened. Without it, downloads only
+  progress while Android keeps the process running. Needs measurement over a
   real overnight cycle before deciding whether the worker should hold its own `dataSync`
   foreground service.
 - Owner: nicolasestrem
 - Status: OPEN — mitigated, needs an overnight measurement.
+
+### GAP-023 — Network state can stay "metered" after Android unblocks the app
+- Type: defect (cause read in source, minor)
+- Description: Horologist 0.7.15's `NetworkRepositoryImpl` reads `activeNetwork`, which is `null`
+  while Android blocks the app's network, and does not override `onBlockedStatusChanged`. When
+  the block ends with the network unchanged, nothing refreshes the state, so `NetworkAwareness`
+  keeps `unmetered=false` until the next network event or restart.
+- Evidence/sources: on-device test of 2026-12-22 using a per-app network block; Horologist
+  0.7.15 source.
+- Why it matters: automatic downloads would wait although Wi-Fi is up. An ordinary Wi-Fi drop
+  does send further events, so it should recover; that is not verified on a watch.
+- Owner: nicolasestrem
+- Status: OPEN — check with a real Wi-Fi drop before changing the network observer.
 
 ### GAP-015 — The watch's end-to-end download path is unverified on device
 - Type: verification gap

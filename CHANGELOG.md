@@ -80,6 +80,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the draw clamp and the persisted-preference clamp cannot drift.
 
 ### Fixed
+- **Crash after a watch restart**: the download service is no longer started while Android is
+  delivering `BOOT_COMPLETED`, which Android 15+ answers with a fatal exception for `dataSync`
+  services (`ForegroundStartGate`). Pending downloads resume when the app is opened, including on a
+  cold start, where they could be missed before the download index had loaded.
+- **Downloads stopping on the charger**: a watch reporting "not charging" for a few seconds no longer
+  pauses the queue. Leaving the charger pauses it after 30 seconds.
+- **Sync status**: the sync screen and the hub say "syncing" instead of "waiting" while tracks are
+  downloading.
 - **No protocol change through redirects (`DEC-020`)**: the shared HTTP client no longer follows
   redirects between HTTP and HTTPS.
 - **Touch target (`WO-V2`)**: `NowPlayingPill` is 48 dp tall instead of 44 dp.

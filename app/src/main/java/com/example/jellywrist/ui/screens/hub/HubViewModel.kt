@@ -221,7 +221,8 @@ class HubViewModel internal constructor(
                 HubSyncStatus.WAITING_WIFI
             pinnedCounts.any { it.toDownload > 0 } && settings.requiresCharging && !conditions.isCharging ->
                 HubSyncStatus.WAITING_CHARGER
-            pinnedCounts.any { it.toDownload > 0 || it.downloading > 0 } -> HubSyncStatus.QUEUED
+            pinnedCounts.any { it.downloading > 0 } -> HubSyncStatus.SYNCING
+            pinnedCounts.any { it.toDownload > 0 } -> HubSyncStatus.QUEUED
             else -> HubSyncStatus.SYNCED
         }
     }

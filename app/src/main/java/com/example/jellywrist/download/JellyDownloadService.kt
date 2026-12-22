@@ -23,8 +23,8 @@ import javax.inject.Inject
  * in [Media3TrackDownloader] and in the sync engine.
  *
  * **FGS type: `dataSync`** — subject to the Android 15+ 6-hour cap (DEC-005). If the cap
- * kills the service, the [WorkManagerScheduler] returned by [getScheduler] relaunches it
- * as soon as conditions allow and [DownloadManager] resumes via Range (REQ-003). The
+ * kills the service, the queue survives in the index and [DownloadManager] resumes via Range
+ * (REQ-003) the next time the service starts, at the latest when the app is opened. The
  * notification under unmet conditions says "paused — will resume", never "failed".
  */
 @AndroidEntryPoint
@@ -42,9 +42,8 @@ class JellyDownloadService : DownloadService(
     override fun getDownloadManager(): DownloadManager = manager
 
     /**
-     * Scheduled restart when conditions become favorable again (network, charging).
-     * Without a scheduler, a service killed by the 6-hour cap would only return on the
-     * next app open — unacceptable for overnight sync (PLAN.md §4.3).
+     * Required by [DownloadService], but unused here: Media3 only asks for a scheduler below
+     * Android 12, and `minSdk` is 34. See GAP-014 for what that leaves uncovered.
      */
     override fun getScheduler(): Scheduler = WorkManagerScheduler(this, WORK_NAME)
 

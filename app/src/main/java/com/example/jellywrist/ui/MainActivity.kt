@@ -24,6 +24,7 @@ import androidx.wear.compose.material3.TimeText
 import com.example.jellywrist.data.auth.AuthBootstrapResult
 import com.example.jellywrist.data.repo.AuthRepository
 import com.example.jellywrist.download.DownloadResumer
+import com.example.jellywrist.download.ForegroundStartGate
 import com.example.jellywrist.ui.nav.JellyNav
 import com.example.jellywrist.ui.theme.JellyWristTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -36,6 +37,8 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var authRepository: AuthRepository
 
     @Inject lateinit var downloadResumer: DownloadResumer
+
+    @Inject lateinit var foregroundStartGate: ForegroundStartGate
 
     private val pendingDestination = MutableStateFlow<String?>(null)
 
@@ -56,6 +59,7 @@ class MainActivity : ComponentActivity() {
      */
     override fun onStart() {
         super.onStart()
+        foregroundStartGate.onUiVisible()
         downloadResumer.resumeIfPending()
     }
 

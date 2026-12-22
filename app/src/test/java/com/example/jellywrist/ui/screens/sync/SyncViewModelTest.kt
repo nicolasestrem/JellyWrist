@@ -13,6 +13,7 @@ import com.example.jellywrist.sync.KeepOnWatchCoordinator
 import com.example.jellywrist.sync.SyncControl
 import com.example.jellywrist.sync.SyncPreconditions
 import com.example.jellywrist.sync.SyncState
+import com.example.jellywrist.ui.screens.hub.HubSyncStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -172,6 +173,43 @@ class SyncViewModelTest {
             val afterIdle = awaitMatching { it.availableDiskBytes == 7_500L }
             assertEquals(7_500L, afterIdle.availableDiskBytes)
             assertTrue(deviceStorage.availableBytesCalls > callsBeforeIdle)
+
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a running transfer reads as syncing, not as waiting`() = runTest {
+        trackDao.upsertAll(
+            listOf(
+                TrackEntity(id = "t1", title = "One", sizeBytes = 1000L, state = TrackState.DOWNLOADING),
+                TrackEntity(id = "t2", title = "Two", sizeBytes = 1000L, state = TrackState.TO_DOWNLOAD),
+            ),
+        )
+        fun progress(state: TrackState) =
+            listOf(DownloadProgress(trackId = "t1", percent = 10f, bytesDownloaded = 100L, state = state))
+        val vm = createViewModel()
+
+        vm.uiState.test {
+            // Nothing is moving: Room alone says DOWNLOADING, as it does for a paused track.
+            awaitMatching { it.activeTotalCount == 2 && it.syncStatus == HubSyncStatus.QUEUED }
+
+            progressFlow.value = progress(TrackState.DOWNLOADING)
+            awaitMatching { it.syncStatus == HubSyncStatus.SYNCING }
+
+            // A manual run off the charger is downloading, not waiting for the charger.
+            isChargingFlow.value = false
+            progressFlow.value = progress(TrackState.TO_DOWNLOAD)
+            awaitMatching { it.syncStatus == HubSyncStatus.WAITING_CHARGER }
+            progressFlow.value = progress(TrackState.DOWNLOADING)
+            awaitMatching { it.syncStatus == HubSyncStatus.SYNCING }
+
+            // The next pass is queued while tracks still download.
+            progressFlow.value = progress(TrackState.TO_DOWNLOAD)
+            syncStateFlow.value = SyncState.QUEUED
+            awaitMatching { it.syncStatus == HubSyncStatus.QUEUED }
+            progressFlow.value = progress(TrackState.DOWNLOADING)
+            awaitMatching { it.syncStatus == HubSyncStatus.SYNCING }
 
             cancelAndIgnoreRemainingEvents()
         }

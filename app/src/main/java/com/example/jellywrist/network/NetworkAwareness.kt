@@ -20,7 +20,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.combine
@@ -72,7 +71,10 @@ class NetworkAwareness @Inject constructor(
 
     private val _isCharging = MutableStateFlow(false)
 
-    /** `true` when the watch is currently charging or battery is full. */
+    /**
+     * `true` when the watch is charging or full, ignoring dips shorter than [UNDOCK_GRACE_S]
+     * (see [withUndockGrace]).
+     */
     val isCharging: StateFlow<Boolean> = _isCharging.asStateFlow()
 
     /**
@@ -86,6 +88,9 @@ class NetworkAwareness @Inject constructor(
     private val _requiresCharging = MutableStateFlow(true)
     private val _unmeteredOnly = MutableStateFlow(true)
     private val _batteryLevel = MutableStateFlow(100)
+
+    /** Last charging state as reported, without the grace: the low-battery warning needs it. */
+    @Volatile private var chargingNow = false
 
     /** First network emission: a false->false transition must not let Media3 resume
      *  on a metered network. */
@@ -143,13 +148,13 @@ class NetworkAwareness @Inject constructor(
         // ── Battery protection + charging constraint ────────────────────────
 
         combine(
-            observeCharging().distinctUntilChanged(),
+            observeCharging().withUndockGrace(UNDOCK_GRACE_S.seconds),
             settingsRepository.settings.map { it.requiresCharging },
         ) { charging, requires ->
             _isCharging.value = charging
             _requiresCharging.value = requires
-            // `distinctUntilChanged` above is not cosmetic: ACTION_BATTERY_CHANGED is
-            // broadcast constantly, and every single broadcast used to re-issue a pause.
+            // The deduplication in `withUndockGrace` is not cosmetic: ACTION_BATTERY_CHANGED
+            // is broadcast constantly, and every single broadcast used to re-issue a pause.
             apply(
                 NetworkPolicy.chargingAction(
                     charging = charging,
@@ -180,10 +185,9 @@ class NetworkAwareness @Inject constructor(
                 val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
                 _batteryLevel.value = if (scale > 0) (level * 100) / scale else 100
                 val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
-                trySend(
-                    status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                chargingNow = status == BatteryManager.BATTERY_STATUS_CHARGING ||
                     status == BatteryManager.BATTERY_STATUS_FULL
-                )
+                trySend(chargingNow)
             }
         }
         context.registerReceiver(receiver, filter)
@@ -230,7 +234,7 @@ class NetworkAwareness @Inject constructor(
     /** REQ-007: battery warning before manual sync.
      *  20% threshold — below this, a multi-GB sync risks draining the watch. */
     override fun shouldWarnBeforeManualSync(): Boolean =
-        !_isCharging.value && _batteryLevel.value < 20
+        !chargingNow && _batteryLevel.value < 20
 
     override fun isUnmetered(): Boolean = _isUnmetered.value
 
@@ -279,5 +283,8 @@ class NetworkAwareness @Inject constructor(
     private companion object {
         val started = java.util.concurrent.atomic.AtomicBoolean(false)
         const val GRANT_TIMEOUT_S = 20
+
+        /** Observed dips last about 3 s; a real undocking costs 30 s of extra downloading. */
+        const val UNDOCK_GRACE_S = 30
     }
 }

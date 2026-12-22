@@ -191,6 +191,7 @@ class HubViewModelTest {
                 CollectionSyncStatus.Downloading(done = 1, total = 2),
                 downloading.pinnedCollections.single().status,
             )
+            assertEquals(HubSyncStatus.SYNCING, downloading.syncStatus)
 
             // Pending budget -> WaitingForSpace.
             trackDao.updateState("t2", TrackState.PENDING_BUDGET)

@@ -170,7 +170,12 @@ class SyncViewModel internal constructor(
             quotaBytes = settings.quotaBytes,
             availableDiskBytes = storageAndConditions.availableDiskBytes,
             syncState = conditions.syncState,
-            syncStatus = resolveSyncStatus(buckets, conditions, settings),
+            syncStatus = resolveSyncStatus(
+                buckets = buckets,
+                conditions = conditions,
+                settings = settings,
+                transferring = progress.any { it.state == TrackState.DOWNLOADING },
+            ),
             activeTracks = visibleActive,
             activeTotalCount = buckets.active.size,
             overflowActiveCount = (buckets.active.size - visibleActive.size).coerceAtLeast(0),
@@ -203,6 +208,8 @@ class SyncViewModel internal constructor(
         buckets: TrackBuckets,
         conditions: Conditions,
         settings: SyncSettings,
+        /** Live state from the download engine: Room keeps DOWNLOADING on a paused track. */
+        transferring: Boolean,
     ): HubSyncStatus = when (conditions.syncState) {
         SyncState.SYNCING -> HubSyncStatus.SYNCING
         SyncState.PAUSED -> HubSyncStatus.PAUSED
@@ -210,11 +217,12 @@ class SyncViewModel internal constructor(
         SyncState.QUEUED -> when (conditions.blocker) {
             SyncBlockers.METERED_CONFIRMATION_REQUIRED -> HubSyncStatus.WAITING_WIFI
             SyncBlockers.LOW_BATTERY_CONFIRMATION_REQUIRED -> HubSyncStatus.WAITING_CHARGER
-            else -> HubSyncStatus.QUEUED
+            else -> if (transferring) HubSyncStatus.SYNCING else HubSyncStatus.QUEUED
         }
         SyncState.IDLE -> when {
             conditions.blocker == SyncBlockers.METERED_CONFIRMATION_REQUIRED -> HubSyncStatus.WAITING_WIFI
             conditions.blocker == SyncBlockers.LOW_BATTERY_CONFIRMATION_REQUIRED -> HubSyncStatus.WAITING_CHARGER
+            transferring -> HubSyncStatus.SYNCING
             buckets.pendingBudget.isNotEmpty() -> HubSyncStatus.WAITING_SPACE
             buckets.active.isNotEmpty() && settings.unmeteredOnly && !conditions.isUnmetered ->
                 HubSyncStatus.WAITING_WIFI
