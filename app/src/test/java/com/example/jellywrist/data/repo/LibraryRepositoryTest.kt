@@ -180,6 +180,10 @@ class LibraryRepositoryTest {
         repo.refreshCollections(CollectionType.PLAYLIST)
 
         assertEquals("the 201 elements from both pages are cached", 201, collectionDao.rows.size)
+        assertTrue(
+            "one lookup must stay under SQLite's parameter limit",
+            collectionDao.lookupSizes.all { it <= 200 } && collectionDao.lookupSizes.sum() == 201,
+        )
     }
 
     @Test

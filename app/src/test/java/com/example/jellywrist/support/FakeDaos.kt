@@ -58,7 +58,13 @@ class FakeCollectionDao : CollectionDao {
 
     override suspend fun byId(id: String): CollectionEntity? = rows[id]
 
-    override suspend fun byIds(ids: List<String>): List<CollectionEntity> = ids.mapNotNull { rows[it] }
+    /** Number of ids in each [byIds] query. */
+    val lookupSizes = mutableListOf<Int>()
+
+    override suspend fun byIds(ids: List<String>): List<CollectionEntity> {
+        lookupSizes += ids.size
+        return ids.mapNotNull { rows[it] }
+    }
 
     override fun observeById(id: String): Flow<CollectionEntity?> = flow.map { rows[id] }
 

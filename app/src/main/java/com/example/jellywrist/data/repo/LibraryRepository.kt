@@ -222,7 +222,10 @@ class LibraryRepository @Inject constructor(
 
             // A metadata refresh owns neither the pin nor the sync state: merge.
             val incoming = items.map { it.toCollectionEntity(type) }
-            val existingById = collectionDao.byIds(incoming.map { it.id }).associateBy { it.id }
+            // Chunked: SQLite caps the parameters of one query, and a library has no size limit.
+            val existingById = incoming.map { it.id }.chunked(PAGE_SIZE)
+                .flatMap { collectionDao.byIds(it) }
+                .associateBy { it.id }
             val changed = incoming.mapNotNull { fresh ->
                 val existing = existingById[fresh.id] ?: return@mapNotNull fresh
                 fresh.copy(
