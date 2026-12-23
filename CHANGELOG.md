@@ -97,7 +97,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Downloads stopping on the charger**: a watch reporting "not charging" for a few seconds no longer
   pauses the queue. Leaving the charger pauses it after 30 seconds.
 - **Sync status**: the sync screen and the hub say "syncing" instead of "waiting" while tracks are
-  downloading.
+  downloading. The sync screen no longer says "waiting" because of albums that were opened but not
+  kept on the watch, and such albums no longer keep a finished manual sync marked as running, which
+  let later downloads ignore the charging and Wi-Fi settings.
+- **Hub and library labels**: the hub no longer shows "no music" for a moment while its data loads, and
+  a collection whose track count is unknown no longer reads "0 tracks".
 - **No protocol change through redirects (`DEC-020`)**: the shared HTTP client no longer follows
   redirects between HTTP and HTTPS. This covers sign-in, cover art and downloads: a server whose
   `http://` address redirects to HTTPS must be entered with `https://`.

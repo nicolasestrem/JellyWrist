@@ -117,9 +117,6 @@ class FakeTrackDao : TrackDao {
     override suspend fun byState(state: TrackState): List<TrackEntity> =
         rows.values.filter { it.state == state }
 
-    override fun observeByState(state: TrackState): Flow<List<TrackEntity>> =
-        flow.map { list -> list.filter { it.state == state } }
-
     override fun observeAll(): Flow<List<TrackEntity>> = flow
 
     override suspend fun updateProgress(id: String, state: TrackState, downloadedBytes: Long, error: String?) {
@@ -137,9 +134,6 @@ class FakeTrackDao : TrackDao {
     override suspend fun storedBytes(): Long = rows.values
         .filter { it.state == TrackState.READY || it.state == TrackState.UNSUPPORTED }
         .sumOf { it.sizeBytes }
-
-    override suspend fun outstandingCount(): Int = rows.values
-        .count { it.state == TrackState.TO_DOWNLOAD || it.state == TrackState.DOWNLOADING }
 
     override fun observeStoredBytes(): Flow<Long> = flow.map { list ->
         list.filter { it.state == TrackState.READY || it.state == TrackState.UNSUPPORTED }
@@ -211,6 +205,20 @@ class FakeCollectionTrackDao(
         val pinnedIds = collectionDao.rows.values.filter { it.pinned }.map { it.id }.toSet()
         val referenced = links.filter { it.collectionId in pinnedIds }.map { it.trackId }.toSet()
         return trackDao.rows.keys.filter { it !in referenced }
+    }
+
+    override fun observePinnedByState(state: TrackState): Flow<List<TrackEntity>> =
+        combine(flow, trackDao.observeAll(), collectionDao.observePinned()) { currentLinks, currentTracks, pinned ->
+            val pinnedIds = pinned.map { it.id }.toSet()
+            val referenced = currentLinks.filter { it.collectionId in pinnedIds }.map { it.trackId }.toSet()
+            currentTracks.filter { it.state == state && it.id in referenced }
+        }
+
+    override suspend fun outstandingCount(): Int {
+        val orphans = orphanTrackIds().toSet()
+        return trackDao.rows.values.count {
+            (it.state == TrackState.TO_DOWNLOAD || it.state == TrackState.DOWNLOADING) && it.id !in orphans
+        }
     }
 
     override fun observeStateCounts(): Flow<List<CollectionTrackStateCounts>> =

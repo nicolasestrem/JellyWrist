@@ -95,9 +95,6 @@ interface TrackDao {
     @Query("SELECT * FROM tracks WHERE state = :state")
     suspend fun byState(state: TrackState): List<TrackEntity>
 
-    @Query("SELECT * FROM tracks WHERE state = :state")
-    fun observeByState(state: TrackState): Flow<List<TrackEntity>>
-
     @Query("SELECT * FROM tracks")
     fun observeAll(): Flow<List<TrackEntity>>
 
@@ -113,17 +110,6 @@ interface TrackDao {
 
     @Query("SELECT COALESCE(SUM(sizeBytes), 0) FROM tracks WHERE state IN ('READY', 'UNSUPPORTED')")
     fun observeStoredBytes(): Flow<Long>
-
-    /**
-     * Tracks the download queue still owes, counted from the states the sync pass writes.
-     *
-     * Room rather than Media3 on purpose: `SyncEngine` writes `TO_DOWNLOAD` *before* handing
-     * the ids to the downloader, so this count is true the instant the pass returns. Asking
-     * `DownloadManager` instead would race — `addDownload` only posts to its internal thread,
-     * so `currentDownloads` can still be empty for a pass that just enqueued forty tracks.
-     */
-    @Query("SELECT COUNT(*) FROM tracks WHERE state IN ('TO_DOWNLOAD', 'DOWNLOADING')")
-    suspend fun outstandingCount(): Int
 
     @Query("DELETE FROM tracks WHERE id IN (:ids)")
     suspend fun deleteByIds(ids: List<String>)
@@ -179,6 +165,45 @@ interface CollectionTrackDao {
         """,
     )
     suspend fun orphanTrackIds(): List<String>
+
+    /**
+     * Tracks in [state] that belong to at least one pinned collection.
+     *
+     * Opening an album stores its tracks as `TO_DOWNLOAD` whether or not it is pinned, so the
+     * state alone does not mean that the watch is going to download them.
+     */
+    @Query(
+        """
+        SELECT t.* FROM tracks t
+        WHERE t.state = :state AND EXISTS (
+            SELECT 1 FROM collection_tracks ct
+            INNER JOIN collections c ON c.id = ct.collectionId
+            WHERE ct.trackId = t.id AND c.pinned = 1
+        )
+        """,
+    )
+    fun observePinnedByState(state: TrackState): Flow<List<TrackEntity>>
+
+    /**
+     * Tracks the download queue still owes: those of pinned collections, counted from the
+     * states the sync pass writes.
+     *
+     * Room rather than Media3 on purpose: `SyncEngine` writes `TO_DOWNLOAD` *before* handing
+     * the ids to the downloader, so this count is true the instant the pass returns. Asking
+     * `DownloadManager` instead would race — `addDownload` only posts to its internal thread,
+     * so `currentDownloads` can still be empty for a pass that just enqueued forty tracks.
+     */
+    @Query(
+        """
+        SELECT COUNT(*) FROM tracks t
+        WHERE t.state IN ('TO_DOWNLOAD', 'DOWNLOADING') AND EXISTS (
+            SELECT 1 FROM collection_tracks ct
+            INNER JOIN collections c ON c.id = ct.collectionId
+            WHERE ct.trackId = t.id AND c.pinned = 1
+        )
+        """,
+    )
+    suspend fun outstandingCount(): Int
 
     /** Atomically replaces a collection's track links in a single transaction (server → local diff). */
     @Transaction
