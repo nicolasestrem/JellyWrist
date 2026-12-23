@@ -3,6 +3,7 @@ package com.example.jellywrist.download
 import androidx.media3.datasource.cache.Cache
 import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadManager
+import com.example.jellywrist.data.db.CollectionTrackDao
 import com.example.jellywrist.data.db.TrackDao
 import com.example.jellywrist.data.db.TrackState
 import com.example.jellywrist.util.SyncTrace
@@ -36,6 +37,7 @@ class Media3TrackDownloader @Inject constructor(
     private val downloadManager: DownloadManager,
     private val cache: Cache,
     private val trackDao: TrackDao,
+    private val collectionTrackDao: CollectionTrackDao,
     private val controller: DownloadQueueController,
     private val codecSupport: CodecSupport,
 ) : TrackDownloader {
@@ -46,7 +48,7 @@ class Media3TrackDownloader @Inject constructor(
     private val _progress = MutableStateFlow<List<DownloadProgress>>(emptyList())
     override fun observeProgress(): StateFlow<List<DownloadProgress>> = _progress.asStateFlow()
 
-    override suspend fun hasOutstandingWork(): Boolean = trackDao.outstandingCount() > 0
+    override suspend fun hasOutstandingWork(): Boolean = collectionTrackDao.outstandingCount() > 0
 
     init {
         // Listener registered at singleton creation: also catches downloads restored

@@ -3,6 +3,7 @@ package com.example.jellywrist.ui.screens.sync
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.jellywrist.data.db.CollectionTrackDao
 import com.example.jellywrist.data.db.TrackDao
 import com.example.jellywrist.data.db.TrackEntity
 import com.example.jellywrist.data.db.TrackState
@@ -63,6 +64,7 @@ data class SyncUiState(
 @HiltViewModel
 class SyncViewModel internal constructor(
     trackDao: TrackDao,
+    collectionTrackDao: CollectionTrackDao,
     progressFlow: Flow<List<DownloadProgress>>,
     private val deviceStorage: DeviceStorage,
     settingsFlow: Flow<SyncSettings>,
@@ -76,6 +78,7 @@ class SyncViewModel internal constructor(
     @Inject
     constructor(
         trackDao: TrackDao,
+        collectionTrackDao: CollectionTrackDao,
         trackDownloader: TrackDownloader,
         deviceStorage: DeviceStorage,
         settingsRepository: SettingsRepository,
@@ -84,6 +87,7 @@ class SyncViewModel internal constructor(
         keepOnWatch: KeepOnWatchCoordinator,
     ) : this(
         trackDao = trackDao,
+        collectionTrackDao = collectionTrackDao,
         progressFlow = trackDownloader.observeProgress(),
         deviceStorage = deviceStorage,
         settingsFlow = settingsRepository.settings,
@@ -111,10 +115,10 @@ class SyncViewModel internal constructor(
         .flowOn(Dispatchers.IO)
 
     private val trackBucketsFlow: Flow<TrackBuckets> = combine(
-        trackDao.observeByState(TrackState.DOWNLOADING),
-        trackDao.observeByState(TrackState.TO_DOWNLOAD),
-        trackDao.observeByState(TrackState.PENDING_BUDGET),
-        trackDao.observeByState(TrackState.ERROR),
+        collectionTrackDao.observePinnedByState(TrackState.DOWNLOADING),
+        collectionTrackDao.observePinnedByState(TrackState.TO_DOWNLOAD),
+        collectionTrackDao.observePinnedByState(TrackState.PENDING_BUDGET),
+        collectionTrackDao.observePinnedByState(TrackState.ERROR),
     ) { downloading, toDownload, pendingBudget, error ->
         TrackBuckets(
             active = downloading + toDownload,
