@@ -63,10 +63,13 @@ import com.example.jellywrist.ui.theme.auroraScrimCenter
  * `rotaryScrollEnabled = false` so `TimeText` and bezel clearances follow the standard
  * Watch Launcher Hub scrollable discipline while rotary crown events always adjust
  * system media volume (both during active playback and on the empty state).
+ *
+ * [positionMs] is a lambda so the one-second tick only recomposes the seek bar item.
  */
 @Composable
 fun PlayerScreen(
     snapshot: PlayerUiSnapshot,
+    positionMs: () -> Long,
     onTogglePlayPause: () -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
@@ -193,7 +196,7 @@ fun PlayerScreen(
                 item(key = "seek_bar", contentType = "seek") {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         AuroraSeekBar(
-                            positionMs = snapshot.positionMs,
+                            positionMs = positionMs(),
                             durationMs = snapshot.durationMs,
                             onSeek = onSeekTo,
                             modifier = Modifier
@@ -205,7 +208,7 @@ fun PlayerScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(
-                                text = formatDuration(snapshot.positionMs),
+                                text = formatDuration(positionMs()),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

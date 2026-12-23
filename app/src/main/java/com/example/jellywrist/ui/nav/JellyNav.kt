@@ -196,8 +196,11 @@ fun JellyNav(
                 }
 
                 composable(JellyRoutes.PLAYER) {
+                    val positionMs by playerViewModel.positionMs.collectAsStateWithLifecycle()
+
                     PlayerScreen(
                         snapshot = playerSnapshot,
+                        positionMs = { positionMs },
                         onTogglePlayPause = playerViewModel::togglePlayPause,
                         onNext = playerViewModel::next,
                         onPrevious = playerViewModel::previous,

@@ -28,6 +28,7 @@ import org.jellyfin.sdk.model.ClientInfo
 import org.jellyfin.sdk.model.api.ServerDiscoveryInfo
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -139,6 +140,25 @@ class LibraryRepositoryTest {
         assertEquals(123L, entity.lastSyncAtEpochMs)
         assertEquals("w1", entity.reconWatermark)
         assertEquals("New name", entity.name)
+    }
+
+    @Test
+    fun `a refresh writes only changed collections and never on the caller thread`() = runTest {
+        val writes = mutableListOf<List<String>>()
+        val writerThreads = mutableSetOf<Thread>()
+        collectionDao.onUpsert = { rows ->
+            writes += rows.map { it.name }
+            writerThreads += Thread.currentThread()
+        }
+        val kept = playlistJson(collUuid, "Kept")
+        server.dispatcher = pageDispatcher(itemsJson = "[$kept,${playlistJson(uuidOf(1), "Before")}]")
+        repo.refreshCollections(CollectionType.PLAYLIST)
+        repo.refreshCollections(CollectionType.PLAYLIST)
+        server.dispatcher = pageDispatcher(itemsJson = "[$kept,${playlistJson(uuidOf(1), "After")}]")
+        repo.refreshCollections(CollectionType.PLAYLIST)
+
+        assertEquals(listOf(listOf("Kept", "Before"), listOf("After")), writes)
+        assertFalse("parsing and merging block the UI thread", Thread.currentThread() in writerThreads)
     }
 
     @Test

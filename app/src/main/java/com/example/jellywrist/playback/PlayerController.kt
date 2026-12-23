@@ -24,13 +24,17 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Observable player state, consumed by the Player screen. */
+/**
+ * Observable player state, shared with every screen (now-playing pill, hub, player).
+ *
+ * The playback position is deliberately absent: it changes every second, and including it
+ * recomposed whichever list was on screen every second. See [PlayerController.positionMs].
+ */
 data class PlayerUiSnapshot(
     val title: String? = null,
     val artist: String? = null,
     val artworkUri: String? = null,
     val isPlaying: Boolean = false,
-    val positionMs: Long = 0L,
     val durationMs: Long = 0L,
     val shuffle: Boolean = false,
     val repeatMode: Int = Player.REPEAT_MODE_OFF,
@@ -53,6 +57,11 @@ class PlayerController @Inject constructor(
 
     private val _snapshot = MutableStateFlow(PlayerUiSnapshot())
     val snapshot: StateFlow<PlayerUiSnapshot> = _snapshot.asStateFlow()
+
+    private val _positionMs = MutableStateFlow(0L)
+
+    /** Playback position, refreshed every second while collected. For the Player screen only. */
+    val positionMs: StateFlow<Long> = _positionMs.asStateFlow()
 
     private var controller: MediaController? = null
     private var connecting = false
@@ -140,12 +149,12 @@ class PlayerController @Inject constructor(
             artist = metadata.artist?.toString(),
             artworkUri = metadata.artworkUri?.toString(),
             isPlaying = c.isPlaying,
-            positionMs = c.currentPosition,
             durationMs = c.duration.coerceAtLeast(0L),
             shuffle = c.shuffleModeEnabled,
             repeatMode = c.repeatMode,
             hasQueue = c.mediaItemCount > 0,
         )
+        _positionMs.value = c.currentPosition
     }
 
     /**
@@ -160,14 +169,14 @@ class PlayerController @Inject constructor(
         if (tickerStarted) return
         tickerStarted = true
         appScope.launch(Dispatchers.Main) {
-            _snapshot.subscriptionCount
+            _positionMs.subscriptionCount
                 .map { it > 0 }
                 .distinctUntilChanged()
                 .collectLatest { observed ->
                     if (!observed) return@collectLatest
                     while (isActive) {
+                        controller?.let { if (it.isPlaying) _positionMs.value = it.currentPosition }
                         delay(POSITION_TICK_MS)
-                        controller?.let { if (it.isPlaying) publish(it) }
                     }
                 }
         }

@@ -4,6 +4,7 @@ import android.content.Context
 import com.example.jellywrist.BuildConfig
 import com.example.jellywrist.data.jellyfin.JellyfinBackend
 import com.example.jellywrist.data.jellyfin.JellyfinBackendImpl
+import com.example.jellywrist.data.net.BufferedBodyInterceptor
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -50,7 +51,12 @@ abstract class JellyfinModule {
             // `context` is required with the Android variant of the SDK (jellyfin-android).
             context = appContext
             clientInfo = ClientInfo("JellyWrist", BuildConfig.VERSION_NAME)
-            apiClientFactory = org.jellyfin.sdk.api.okhttp.OkHttpFactory(base = okHttpClient)
+            // The derived client keeps the shared connection pool and TLS policy.
+            apiClientFactory = org.jellyfin.sdk.api.okhttp.OkHttpFactory(
+                base = okHttpClient.newBuilder()
+                    .addInterceptor(BufferedBodyInterceptor)
+                    .build(),
+            )
             // deviceInfo is auto-filled via androidDevice(context) (Build.MODEL / MANUFACTURER).
         }
     }

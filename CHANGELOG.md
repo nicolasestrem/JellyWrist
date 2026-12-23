@@ -83,6 +83,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the draw clamp and the persisted-preference clamp cannot drift.
 
 ### Fixed
+- **Server answers no longer read on the main thread**: the Jellyfin SDK reads and parses responses
+  on its caller's thread. Bodies are now read on OkHttp's thread (`BufferedBodyInterceptor`), and
+  library refreshes and server checks run off the main thread. Release builds could otherwise fail
+  with `NetworkOnMainThreadException`, shown as an unreachable server.
+- **Less redrawing**: the playback position no longer travels with the state every screen observes,
+  so lists are not rebuilt each second during playback. A library refresh looks up known items in one
+  query and writes only what changed.
 - **Crash after a watch restart**: the download service is no longer started while Android is
   delivering `BOOT_COMPLETED`, which Android 15+ answers with a fatal exception for `dataSync`
   services (`ForegroundStartGate`). Pending downloads resume when the app is opened, including on a

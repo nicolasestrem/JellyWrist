@@ -82,7 +82,6 @@ class WatchScreensUiTest {
         artist = "Synth Collective",
         artworkUri = null,
         isPlaying = true,
-        positionMs = 65_000L,
         durationMs = 210_000L,
         shuffle = false,
         repeatMode = Player.REPEAT_MODE_OFF,
@@ -587,6 +586,7 @@ class WatchScreensUiTest {
         setWearContent {
             PlayerScreen(
                 snapshot = activeSnapshot,
+                positionMs = { 65_000L },
                 onTogglePlayPause = { playPauseTaps++ },
                 onNext = { nextTaps++ },
                 onPrevious = {},
@@ -615,6 +615,7 @@ class WatchScreensUiTest {
         setWearContent {
             PlayerScreen(
                 snapshot = PlayerUiSnapshot(),
+                positionMs = { 65_000L },
                 onTogglePlayPause = {},
                 onNext = {},
                 onPrevious = {},

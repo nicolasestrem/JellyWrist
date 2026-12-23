@@ -32,6 +32,8 @@ class PlayerViewModel @Inject constructor(
 
     val snapshot: StateFlow<PlayerUiSnapshot> = playerController.snapshot
 
+    val positionMs: StateFlow<Long> = playerController.positionMs
+
     init {
         // Immediately reflect playback that's already in progress (returning from the watch face).
         playerController.connect()

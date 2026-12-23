@@ -74,6 +74,22 @@
 - Owner: nicolasestrem
 - Status: OPEN — check with a real Wi-Fi drop before changing the network observer.
 
+### GAP-024 — UI speed has not been measured on a watch
+- Type: verification gap
+- Description: The app felt sluggish on a physical watch running a debug build that Android had
+  not compiled ahead of time. The causes fixed so far (server answers read on the main thread,
+  lists rebuilt every second during playback, whole-library rewrites on refresh) were found by
+  reading the source, not by measurement.
+- Evidence/sources: `LibraryRepository`, `PlayerController`, `JellyNav`; Jellyfin SDK 1.8.12
+  `OkHttpClient.request`.
+- Why it matters: how much each cause contributed is unknown, and so is what remains.
+- Work blocked: Nothing.
+- Resolution needed: On a watch, compare frame statistics (`dumpsys gfxinfo`) on a release build,
+  check StrictMode logs for network access on the main thread on a debug build, and load a large
+  library over plain HTTP on a release build, sign-in included.
+- Owner: nicolasestrem
+- Status: OPEN — needs a device pass.
+
 ### GAP-015 — The watch's end-to-end download path is unverified on device
 - Type: verification gap
 - Description: The 2026-09-03 fixes are covered by the JVM unit suite and were smoke-tested on
