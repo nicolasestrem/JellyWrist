@@ -85,8 +85,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 - **Server answers no longer read on the main thread**: the Jellyfin SDK reads and parses responses
   on its caller's thread. Bodies are now read on OkHttp's thread (`BufferedBodyInterceptor`), and
-  library refreshes and server checks run off the main thread. Release builds could otherwise fail
-  with `NetworkOnMainThreadException`, shown as an unreachable server.
+  library refreshes, server checks and Quick Connect calls run off the main thread.
+- **No more freeze while the network client is built**: its TLS setup blocked the main thread for
+  up to 919 ms on a watch. Every first use now happens in the background.
+- **Track counts of unopened albums and playlists**: the library asks the server for the count and
+  no longer replaces a known count with 0.
 - **Less redrawing**: the playback position no longer travels with the state every screen observes,
   so lists are not rebuilt each second during playback. A library refresh looks up known items in
   batches and writes only what changed.

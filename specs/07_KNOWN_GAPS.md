@@ -74,19 +74,19 @@
 - Owner: nicolasestrem
 - Status: OPEN — check with a real Wi-Fi drop before changing the network observer.
 
-### GAP-024 — UI speed has not been measured on a watch
+### GAP-024 — UI speed fixes are not yet confirmed on a watch
 - Type: verification gap
-- Description: The app felt sluggish on a physical watch running a debug build that Android had
-  not compiled ahead of time. The causes fixed so far (server answers read on the main thread,
-  lists rebuilt every second during playback, whole-library rewrites on refresh) were found by
-  reading the source, not by measurement.
-- Evidence/sources: `LibraryRepository`, `PlayerController`, `JellyNav`; Jellyfin SDK 1.8.12
-  `OkHttpClient.request`.
-- Why it matters: how much each cause contributed is unknown, and so is what remains.
+- Description: Measured on a physical watch on 2026-12-23, before the speed fixes, with a debug
+  build not compiled ahead of time: 40 of 64 frames janky while scrolling the library (50th
+  percentile 113 ms, 90th 300 ms, 99th 850 ms), cold start 2.3 to 2.6 s, and the TLS setup of the
+  network client blocking the main thread for 919 ms in one run and 116 ms in another. No network
+  access on the main thread was logged in that run; disk reads inside the SDK's request were.
+- Evidence/sources: `dumpsys gfxinfo` over 7 swipes, `am start -W`, StrictMode logs.
+- Why it matters: the effect of the fixes is unknown, and debug figures do not describe a release
+  build.
 - Work blocked: Nothing.
-- Resolution needed: On a watch, compare frame statistics (`dumpsys gfxinfo`) on a release build,
-  check StrictMode logs for network access on the main thread on a debug build, and load a large
-  library over plain HTTP on a release build, sign-in included.
+- Resolution needed: Repeat the same measurements on the same kind of build, then on a release
+  build. On the release build, also load a large library over plain HTTP, sign-in included.
 - Owner: nicolasestrem
 - Status: OPEN — needs a device pass.
 

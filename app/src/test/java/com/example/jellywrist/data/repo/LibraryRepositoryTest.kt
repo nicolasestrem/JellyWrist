@@ -143,6 +143,18 @@ class LibraryRepositoryTest {
     }
 
     @Test
+    fun `refreshCollections requests the track count and keeps a known one when absent`() = runTest {
+        server.dispatcher = pageDispatcher(itemsJson = "[${playlistJson(collUuid, "Mix", childCount = 42)}]")
+        repo.refreshCollections(CollectionType.PLAYLIST)
+        assertEquals("ChildCount", server.takeRequest().requestUrl?.queryParameter("fields"))
+
+        server.dispatcher = pageDispatcher(itemsJson = """[{"Id":"$collUuid","Type":"Playlist","Name":"Mix"}]""")
+        repo.refreshCollections(CollectionType.PLAYLIST)
+
+        assertEquals(42, collectionDao.rows[collUuid]?.trackCount)
+    }
+
+    @Test
     fun `a refresh writes only changed collections and never on the caller thread`() = runTest {
         val writes = mutableListOf<List<String>>()
         val writerThreads = mutableSetOf<Thread>()

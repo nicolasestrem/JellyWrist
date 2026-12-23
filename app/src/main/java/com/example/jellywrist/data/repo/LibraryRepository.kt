@@ -192,6 +192,7 @@ class LibraryRepository @Inject constructor(
                         recursive = true,
                         sortBy = listOf(ItemSortBy.SORT_NAME),
                         sortOrder = listOf(SortOrder.ASCENDING),
+                        fields = listOf(ItemFields.CHILD_COUNT),
                         startIndex = start,
                         limit = PAGE_SIZE,
                     ).content.items
@@ -204,6 +205,7 @@ class LibraryRepository @Inject constructor(
                         recursive = true,
                         sortBy = listOf(ItemSortBy.SORT_NAME),
                         sortOrder = listOf(SortOrder.ASCENDING),
+                        fields = listOf(ItemFields.CHILD_COUNT),
                         startIndex = start,
                         limit = PAGE_SIZE,
                     ).content.items
@@ -222,6 +224,8 @@ class LibraryRepository @Inject constructor(
 
             // A metadata refresh owns neither the pin nor the sync state: merge.
             val incoming = items.map { it.toCollectionEntity(type) }
+            // The server may omit the count: keep the one already known rather than show 0.
+            val uncounted = items.filter { it.childCount == null }.map { it.id.toString() }.toSet()
             // Chunked: SQLite caps the parameters of one query, and a library has no size limit.
             val existingById = incoming.map { it.id }.chunked(PAGE_SIZE)
                 .flatMap { collectionDao.byIds(it) }
@@ -229,6 +233,7 @@ class LibraryRepository @Inject constructor(
             val changed = incoming.mapNotNull { fresh ->
                 val existing = existingById[fresh.id] ?: return@mapNotNull fresh
                 fresh.copy(
+                    trackCount = if (fresh.id in uncounted) existing.trackCount else fresh.trackCount,
                     pinned = existing.pinned,
                     lastSyncAtEpochMs = existing.lastSyncAtEpochMs,
                     reconWatermark = existing.reconWatermark,

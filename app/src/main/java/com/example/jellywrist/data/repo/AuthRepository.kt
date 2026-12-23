@@ -94,15 +94,17 @@ class AuthRepository @Inject constructor(
      * @return `null` if Quick Connect is unavailable (disabled server-side, endpoint
      *   missing, network error) — the UI then shows the "Quick Connect required" state.
      */
-    suspend fun initiateQuickConnect(baseUrl: String): QuickConnectHandle? = try {
-        val result = QuickConnectApi(backend.apiClient(baseUrl)).initiateQuickConnect().content
-        QuickConnectHandle(secret = result.secret, code = result.code)
-    } catch (e: CancellationException) {
-        throw e // never swallow coroutine cancellation
-    } catch (_: Exception) {
-        // Deliberate silent fallback: the UI presents "Quick Connect required" with a retry
-        // (DEC-010) — the exact error has no actionable value for the user.
-        null
+    suspend fun initiateQuickConnect(baseUrl: String): QuickConnectHandle? = withContext(Dispatchers.IO) {
+        try {
+            val result = QuickConnectApi(backend.apiClient(baseUrl)).initiateQuickConnect().content
+            QuickConnectHandle(secret = result.secret, code = result.code)
+        } catch (e: CancellationException) {
+            throw e // never swallow coroutine cancellation
+        } catch (_: Exception) {
+            // Deliberate silent fallback: the UI presents "Quick Connect required" with a retry
+            // (DEC-010) — the exact error has no actionable value for the user.
+            null
+        }
     }
 
     /**
@@ -111,13 +113,15 @@ class AuthRepository @Inject constructor(
      * An unknown or stale secret makes the server respond with a 4xx: translated into
      * [QuickConnectState.Expired] rather than an error; it is a nominal state of the flow.
      */
-    suspend fun quickConnectState(baseUrl: String, secret: String): QuickConnectState = try {
-        val result = QuickConnectApi(backend.apiClient(baseUrl)).getQuickConnectState(secret).content
-        if (result.authenticated) QuickConnectState.Approved else QuickConnectState.Pending
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: InvalidStatusException) {
-        if (e.status in CLIENT_ERROR_RANGE) QuickConnectState.Expired else throw e
+    suspend fun quickConnectState(baseUrl: String, secret: String): QuickConnectState = withContext(Dispatchers.IO) {
+        try {
+            val result = QuickConnectApi(backend.apiClient(baseUrl)).getQuickConnectState(secret).content
+            if (result.authenticated) QuickConnectState.Approved else QuickConnectState.Pending
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: InvalidStatusException) {
+            if (e.status in CLIENT_ERROR_RANGE) QuickConnectState.Expired else throw e
+        }
     }
 
     /**
@@ -173,17 +177,19 @@ class AuthRepository @Inject constructor(
     }
 
     /** Exchanges an approved Quick Connect secret for an authenticated session. */
-    suspend fun authenticateWithQuickConnect(baseUrl: String, secret: String): AuthResult = try {
-        val result = UserApi(backend.apiClient(baseUrl))
-            .authenticateWithQuickConnect(QuickConnectDto(secret))
-            .content
-        result.toAuthResult(baseUrl)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: InvalidStatusException) {
-        if (e.status in CLIENT_ERROR_RANGE) AuthResult.QuickConnectExpired else AuthResult.Failed(e)
-    } catch (e: Exception) {
-        AuthResult.Failed(e)
+    suspend fun authenticateWithQuickConnect(baseUrl: String, secret: String): AuthResult = withContext(Dispatchers.IO) {
+        try {
+            val result = UserApi(backend.apiClient(baseUrl))
+                .authenticateWithQuickConnect(QuickConnectDto(secret))
+                .content
+            result.toAuthResult(baseUrl)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: InvalidStatusException) {
+            if (e.status in CLIENT_ERROR_RANGE) AuthResult.QuickConnectExpired else AuthResult.Failed(e)
+        } catch (e: Exception) {
+            AuthResult.Failed(e)
+        }
     }
 
     /**
