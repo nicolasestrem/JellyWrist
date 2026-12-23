@@ -81,6 +81,8 @@ data class PinnedCollectionUi(
 
 @Immutable
 data class HubUiState(
+    /** `false` until the database has answered: an empty list does not mean "no music" yet. */
+    val isLoaded: Boolean = false,
     val pinnedCollections: List<PinnedCollectionUi> = emptyList(),
     val randomMixActiveCount: Int? = null,
     val usedBytes: Long = 0L,
@@ -170,6 +172,7 @@ class HubViewModel internal constructor(
         val activeCounts = sortedPinned.mapNotNull { countsByCollection[it.id] }
 
         HubUiState(
+            isLoaded = true,
             pinnedCollections = pinnedUi,
             randomMixActiveCount = randomMix?.trackCount,
             usedBytes = usedBytes,

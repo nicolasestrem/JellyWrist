@@ -23,6 +23,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -83,7 +84,9 @@ class HubViewModelTest {
         val vm = createViewModel()
 
         vm.uiState.test {
-            val state = awaitMatching { it.baseUrl == "https://jellyfin.example.com" }
+            assertFalse("nothing is known before the database answers", HubUiState().isLoaded)
+            val state = awaitMatching { it.isLoaded }
+            assertEquals("https://jellyfin.example.com", state.baseUrl)
             assertTrue(state.pinnedCollections.isEmpty())
             assertNull(state.randomMixActiveCount)
             assertEquals(HubSyncStatus.SYNCED, state.syncStatus)
