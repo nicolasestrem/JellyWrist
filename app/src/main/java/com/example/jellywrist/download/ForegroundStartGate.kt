@@ -17,7 +17,8 @@ import javax.inject.Singleton
  *
  * So the service is only started where that permission is not what lets it through: once the
  * app has been on screen in this process, or when the user exempted it from battery limits.
- * Any other background start is refused by Android anyway (GAP-014). Refused work stays in the
+ * This only guards the restart case: later background starts still go through, and Android
+ * refuses them itself with an exception the callers catch (GAP-014). Refused work stays in the
  * download index, and [DownloadResumer] starts it when the app is opened.
  */
 @Singleton

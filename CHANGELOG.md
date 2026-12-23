@@ -92,7 +92,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Sync status**: the sync screen and the hub say "syncing" instead of "waiting" while tracks are
   downloading.
 - **No protocol change through redirects (`DEC-020`)**: the shared HTTP client no longer follows
-  redirects between HTTP and HTTPS.
+  redirects between HTTP and HTTPS. This covers sign-in, cover art and downloads: a server whose
+  `http://` address redirects to HTTPS must be entered with `https://`.
 - **Touch target (`WO-V2`)**: `NowPlayingPill` is 48 dp tall instead of 44 dp.
 - **Duplicate disk read on the sync screen**: `SyncViewModel` read free space twice when opened, which
   also made its unit test fail intermittently.
