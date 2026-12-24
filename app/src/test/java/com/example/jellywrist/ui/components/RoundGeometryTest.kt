@@ -54,6 +54,20 @@ class RoundGeometryTest {
     }
 
     @Test
+    fun `touch areas of the rows follow the covers without covering their neighbours`() {
+        for (offset in 0..ROW step 2) {
+            val rows = (-2..2).map { row ->
+                rowOnCurve((row * ROW + offset - ROW / 2).toFloat(), ROW.toFloat(), SCREEN)
+            }
+            rows.zipWithNext { above, below ->
+                val overlap = above.distance + above.squeeze * ROW / 2 - (below.distance - below.squeeze * ROW / 2)
+                assertTrue("overlap of $overlap at offset $offset", overlap <= 12f)
+            }
+        }
+        assertEquals(RowOnCurve(distance = 0f, shift = 0f, squeeze = 1f), rowOnCurve(0f, 122f, SCREEN))
+    }
+
+    @Test
     fun `covers stay on the screen and never overlap while scrolling`() {
         for (offset in 0..ROW step 2) {
             val covers = (-2..2).map { row ->

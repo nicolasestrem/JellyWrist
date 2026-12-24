@@ -28,6 +28,28 @@ internal fun curveDistance(distance: Float, screenDiameter: Float): Float {
     return if (beyond <= 0f) distance else (near + beyond * FAR_ROWS_SPACING) * sign(distance)
 }
 
+/** Where a list row is drawn on the curve. */
+internal data class RowOnCurve(
+    /** Pixels from the middle of the screen to the middle of the row; negative above. */
+    val distance: Float,
+    /** Pixels between where the list laid the row out and where it is drawn. */
+    val shift: Float,
+    /** Share of its laid out height that the row keeps, so that closed-up rows do not overlap. */
+    val squeeze: Float,
+)
+
+/** Moves a row of [height] pixels, laid out at [laidOutAt] from the middle, onto the curve. */
+internal fun rowOnCurve(laidOutAt: Float, height: Float, screenDiameter: Float): RowOnCurve {
+    val distance = curveDistance(laidOutAt, screenDiameter)
+    val top = curveDistance(laidOutAt - height / 2f, screenDiameter)
+    val bottom = curveDistance(laidOutAt + height / 2f, screenDiameter)
+    return RowOnCurve(
+        distance = distance,
+        shift = distance - laidOutAt,
+        squeeze = if (height > 0f) (bottom - top) / height else 1f,
+    )
+}
+
 /** Size factor of a round cover drawn at [distance]: like [curveScale], then shrinking faster. */
 internal fun coverScale(distance: Float, screenDiameter: Float): Float {
     val pixels = abs(distance) * REFERENCE_DIAMETER / screenDiameter

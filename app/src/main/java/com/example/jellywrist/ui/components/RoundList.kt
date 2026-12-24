@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.requestFocusOnHierarchyActive
@@ -65,11 +66,23 @@ fun RoundList(
     }
 }
 
-/** Pixels between the middle of the screen and where the row [key] is laid out; negative above. */
-internal fun LazyListState.distanceFromMiddle(key: Any): Float {
+/** Where the row [key] is drawn on the curve of a screen [screenDiameter] pixels wide. */
+internal fun LazyListState.rowOnCurve(key: Any, screenDiameter: Float): RowOnCurve {
     val info = layoutInfo
-    val row = info.visibleItemsInfo.firstOrNull { it.key == key } ?: return Float.MAX_VALUE
-    return row.offset + row.size / 2f - (info.viewportStartOffset + info.viewportEndOffset) / 2f
+    val row = info.visibleItemsInfo.firstOrNull { it.key == key }
+        ?: return RowOnCurve(distance = screenDiameter, shift = 0f, squeeze = 1f)
+    val middle = (info.viewportStartOffset + info.viewportEndOffset) / 2f
+    return rowOnCurve(row.offset + row.size / 2f - middle, row.size.toFloat(), screenDiameter)
+}
+
+/**
+ * Moves the row [key] and its touch area onto the curve. To go before `clickable`: a tap then opens
+ * the row that is seen there. The content undoes [RowOnCurve.squeeze] in its own layer.
+ */
+internal fun Modifier.onCurve(state: LazyListState, key: Any, metrics: RoundMetrics): Modifier = graphicsLayer {
+    val row = state.rowOnCurve(key, metrics.diameter.toPx())
+    translationY = row.shift
+    scaleY = row.squeeze
 }
 
 /** Centred message, action, or both, in a [RoundList]. */

@@ -64,13 +64,13 @@ import com.example.jellywrist.ui.components.RoundTitle
 import com.example.jellywrist.ui.components.TrackStatusIcon
 import com.example.jellywrist.ui.components.centreAt
 import com.example.jellywrist.ui.components.curveAlpha
-import com.example.jellywrist.ui.components.curveDistance
 import com.example.jellywrist.ui.components.curveScale
-import com.example.jellywrist.ui.components.distanceFromMiddle
 import com.example.jellywrist.ui.components.formatBytes
 import com.example.jellywrist.ui.components.formatDuration
 import com.example.jellywrist.ui.components.onArc
+import com.example.jellywrist.ui.components.onCurve
 import com.example.jellywrist.ui.components.rememberRoundMetrics
+import com.example.jellywrist.ui.components.rowOnCurve
 import com.example.jellywrist.ui.error.UiAction
 import com.example.jellywrist.ui.error.labelRes
 import kotlin.math.abs
@@ -327,16 +327,15 @@ private fun TrackRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = metrics.touch(TRACK_HEIGHT))
+            .onCurve(listState, track.id, metrics)
             // No ripple: its rectangle would show the square behind the round list.
             .clickable(interactionSource = null, indication = null, enabled = isReady, onClick = onClick)
             .graphicsLayer {
                 val screen = metrics.diameter.toPx()
-                val laidOutAt = listState.distanceFromMiddle(track.id)
-                val distance = curveDistance(laidOutAt, screen)
+                val (distance, _, squeeze) = listState.rowOnCurve(track.id, screen)
                 val scale = curveScale(distance, screen, TRACK_SHRINK)
                 scaleX = scale
-                scaleY = scale
-                translationY = distance - laidOutAt
+                scaleY = scale / squeeze
                 alpha = curveAlpha(distance, screen) * if (isReady) 1f else 0.6f
             },
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -357,8 +356,9 @@ private fun TrackRow(
                 .widthIn(max = metrics.size(TRACK_WIDTH))
                 .graphicsLayer {
                     // Only the song in the middle shows its details.
+                    val distance = listState.rowOnCurve(track.id, metrics.diameter.toPx()).distance
                     val reach = size.height.coerceAtLeast(1f) * DETAILS_REACH
-                    alpha = (1f - abs(listState.distanceFromMiddle(track.id)) / reach).coerceIn(0f, 1f)
+                    alpha = (1f - abs(distance) / reach).coerceIn(0f, 1f)
                 },
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,

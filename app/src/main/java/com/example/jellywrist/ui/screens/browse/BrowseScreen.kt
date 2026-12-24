@@ -52,11 +52,11 @@ import com.example.jellywrist.ui.components.centreAt
 import com.example.jellywrist.ui.components.coverScale
 import com.example.jellywrist.ui.components.curveAlpha
 import com.example.jellywrist.ui.components.curveCoverCentre
-import com.example.jellywrist.ui.components.curveDistance
 import com.example.jellywrist.ui.components.curveScale
-import com.example.jellywrist.ui.components.distanceFromMiddle
 import com.example.jellywrist.ui.components.formatBytes
+import com.example.jellywrist.ui.components.onCurve
 import com.example.jellywrist.ui.components.rememberRoundMetrics
+import com.example.jellywrist.ui.components.rowOnCurve
 import com.example.jellywrist.ui.error.UiAction
 import com.example.jellywrist.ui.error.labelRes
 
@@ -195,6 +195,7 @@ private fun CollectionRow(
         modifier = Modifier
             .fillMaxWidth()
             .height(metrics.touch(ROW_HEIGHT))
+            .onCurve(listState, item.id, metrics)
             // No ripple: its rectangle would show the square behind the round row.
             .clickable(interactionSource = null, indication = null, onClick = onClick),
         contentAlignment = Alignment.CenterStart,
@@ -204,12 +205,10 @@ private fun CollectionRow(
                 .requiredSize(metrics.size(COVER))
                 .graphicsLayer {
                     val screen = metrics.diameter.toPx()
-                    val laidOutAt = listState.distanceFromMiddle(item.id)
-                    val distance = curveDistance(laidOutAt, screen)
+                    val (distance, _, squeeze) = listState.rowOnCurve(item.id, screen)
                     val scale = coverScale(distance, screen)
-                    translationY = distance - laidOutAt
                     scaleX = scale
-                    scaleY = scale
+                    scaleY = scale / squeeze
                     translationX = curveCoverCentre(
                         distance = distance,
                         screenDiameter = screen,
@@ -253,15 +252,13 @@ private fun CollectionRow(
                 .width(metrics.size(TEXT_WIDTH))
                 .graphicsLayer {
                     val screen = metrics.diameter.toPx()
-                    val laidOutAt = listState.distanceFromMiddle(item.id)
-                    val distance = curveDistance(laidOutAt, screen)
+                    val (distance, _, squeeze) = listState.rowOnCurve(item.id, screen)
                     val coverSize = metrics.size(COVER).toPx() * coverScale(distance, screen)
                     val scale = curveScale(distance, screen, TEXT_SHRINK)
                     transformOrigin = TransformOrigin(0f, 0.5f)
                     scaleX = scale
-                    scaleY = scale
+                    scaleY = scale / squeeze
                     alpha = curveAlpha(distance, screen)
-                    translationY = distance - laidOutAt
                     translationX = coverSize / 2f + metrics.size(TEXT_GAP).toPx() + curveCoverCentre(
                         distance = distance,
                         screenDiameter = screen,
