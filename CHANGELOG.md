@@ -114,6 +114,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   controls, and an album page no longer asks for its cover under the wrong ID.
 - **Download percentages stuck at the start**: they changed only when a track started or ended. They now
   move every second while music is downloading.
+- **Progress ring and storage bar that never moved**: the ring beside a download percentage and the storage
+  bar on the sync screen kept the value they were first drawn with, so the bar stayed empty even with
+  gigabytes of music on the watch. Both now follow their figures.
 - **No more freeze while the network client is built**: its TLS setup blocked the main thread for
   up to 919 ms on a watch. Every first use now happens in the background.
 - **Track counts of unopened albums and playlists**: the library asks the server for the count and

@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
@@ -28,7 +30,11 @@ fun StorageSummaryBar(
     statusLabel: String? = null,
 ) {
     val overQuota = quotaBytes > 0L && usedBytes > quotaBytes
-    val fraction = if (quotaBytes <= 0L) 0f else (usedBytes.toFloat() / quotaBytes).coerceIn(0f, 1f)
+    // Read through a State: the indicator keeps its first lambda, and a plain value captured there
+    // would leave the bar as it was before the storage figures were loaded.
+    val fraction by rememberUpdatedState(
+        if (quotaBytes <= 0L) 0f else (usedBytes.toFloat() / quotaBytes).coerceIn(0f, 1f),
+    )
     val indicatorBrush = if (overQuota) {
         SolidColor(MaterialTheme.colorScheme.error)
     } else {
