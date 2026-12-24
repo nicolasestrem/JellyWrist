@@ -81,12 +81,18 @@
   percentile 113 ms, 90th 300 ms, 99th 850 ms), cold start 2.3 to 2.6 s, and the TLS setup of the
   network client blocking the main thread for 919 ms in one run and 116 ms in another. No network
   access on the main thread was logged in that run; disk reads inside the SDK's request were.
+  Repeated on 2026-12-24 with the fixes, same kind of build: no main-thread violation left and no
+  long freeze, but cold start still 2.3 to 2.4 s, and two scrolling runs too far apart to compare
+  (29% of 120 frames janky, then 86% of 49).
 - Evidence/sources: `dumpsys gfxinfo` over 7 swipes, `am start -W`, StrictMode logs.
-- Why it matters: the effect of the fixes is unknown, and debug figures do not describe a release
-  build.
+- Why it matters: `am start -W` stops at the loading spinner, before any library or player code, so
+  what is left of the start is process and Compose start-up. How much of it, and of the stutter, comes
+  from the debug build itself is unknown.
 - Work blocked: Nothing.
-- Resolution needed: Repeat the same measurements on the same kind of build, then on a release
-  build. On the release build, also load a large library over plain HTTP, sign-in included.
+- Resolution needed: Measure the `speed` build (README) signed in to the same server: `am start -W`,
+  the "Fully drawn" log line, and `dumpsys gfxinfo` for the same swipes, compiled with
+  `speed-profile` and then `speed`. A clear gain between the two calls for a baseline profile of the
+  app's own code. Also load a large library over plain HTTP, sign-in included.
 - Owner: nicolasestrem
 - Status: OPEN — needs a device pass.
 

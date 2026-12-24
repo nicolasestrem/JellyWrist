@@ -198,6 +198,27 @@ class WatchScreensUiTest {
     }
 
     @Test
+    fun hubScreen_showsNoStateBeforeItIsLoaded() {
+        setWearContent {
+            HubScreen(
+                state = HubUiState(),
+                playerSnapshot = PlayerUiSnapshot(),
+                onTogglePlayPause = {},
+                onOpenPlayer = {},
+                onCollectionClick = {},
+                onOpenBrowse = {},
+                onOpenRandomMix = {},
+                onOpenSync = {},
+                onOpenSettings = {},
+            )
+        }
+
+        scrollToText(context.getString(R.string.hub_random_mix))
+        composeRule.onNodeWithText(context.getString(R.string.hub_random_mix)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.random_mix_off)).assertDoesNotExist()
+    }
+
+    @Test
     fun hubScreen_rendersHeroAndPinnedOrder_andQuickActionsWork() {
         var openedPlayer = 0
         var openedBrowse = 0

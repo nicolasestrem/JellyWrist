@@ -7,6 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- **Speed-test build**: `./gradlew installSpeed` installs the release build under its own application ID
+  (`com.leophir.jellywrist.speed`) and its own server device ID, so real speed can be measured on a
+  watch without touching the everyday app, its music or its sign-in. The hub now reports when it is
+  fully drawn.
 - **Approval before unencrypted HTTP (`DEC-020`)**: when no protocol is typed and the server only
   answers over HTTP, sign-in waits for the user's approval on a screen showing the full address.
   The Quick Connect screen shows the address in use and marks plain HTTP as not encrypted. HTTP
@@ -104,8 +108,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   kept on the watch, and such albums no longer keep a finished manual sync marked as running, which
   let later downloads ignore the charging and Wi-Fi settings.
 - **Tile language**: the tile is redrawn when the watch language changes, not up to an hour later.
-- **Hub and library labels**: the hub no longer shows "no music" for a moment while its data loads, and
-  a collection whose track count is unknown no longer reads "0 tracks".
+- **Hub and library labels**: the hub no longer shows "no music", "Off", "Synced" or 0 bytes used for a
+  moment while its data loads, and a collection whose track count is unknown no longer reads "0 tracks".
 - **No protocol change through redirects (`DEC-020`)**: the shared HTTP client no longer follows
   redirects between HTTP and HTTPS. This covers sign-in, cover art and downloads: a server whose
   `http://` address redirects to HTTPS must be entered with `https://`.

@@ -1,5 +1,6 @@
 package com.example.jellywrist.ui.nav
 
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -179,6 +180,10 @@ fun JellyNav(
                 composable(JellyRoutes.HUB) {
                     val viewModel: HubViewModel = hiltViewModel()
                     val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+                    // Logs "Fully drawn" when the hub shows real values: the start time a user feels.
+                    // `am start -W` stops at the loading spinner.
+                    ReportDrawnWhen { state.isLoaded }
 
                     HubScreen(
                         state = state,

@@ -28,7 +28,7 @@ Windows (PowerShell) uses `.\gradlew.bat`; the Bash tool / CI use `./gradlew`.
 ```
 
 CI (`.github/workflows/android.yml`) runs the public-hygiene scan, `./gradlew lintDebug`,
-`assembleDebug testDebugUnitTest`, and `assembleRelease bundleRelease` on every push to `main` and every PR.
+`assembleDebug testDebugUnitTest`, `assembleRelease bundleRelease`, and `assembleSpeed` on every push to `main` and every PR.
 
 ## Build-configuration gotchas
 

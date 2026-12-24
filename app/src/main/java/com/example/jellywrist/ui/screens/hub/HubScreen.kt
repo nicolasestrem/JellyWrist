@@ -255,9 +255,12 @@ fun HubScreen(
             )
         }
         item(key = "hub_action_random_mix", contentType = "action_row") {
-            val mixSubtitle = state.randomMixActiveCount?.let { count ->
-                pluralStringResource(R.plurals.random_mix_tracks_badge, count, count)
-            } ?: stringResource(R.string.random_mix_off)
+            val mixCount = state.randomMixActiveCount
+            val mixSubtitle = when {
+                !state.isLoaded -> null
+                mixCount != null -> pluralStringResource(R.plurals.random_mix_tracks_badge, mixCount, mixCount)
+                else -> stringResource(R.string.random_mix_off)
+            }
             WatchRow(
                 label = stringResource(R.string.hub_random_mix),
                 secondaryLabel = mixSubtitle,
@@ -306,7 +309,12 @@ fun HubScreen(
                         )
                     }
                     Text(
-                        text = "${formatBytes(state.usedBytes)} / ${formatBytes(state.quotaBytes)}",
+                        // Blank until loaded: the line keeps its height and no wrong figure shows.
+                        text = if (state.isLoaded) {
+                            "${formatBytes(state.usedBytes)} / ${formatBytes(state.quotaBytes)}"
+                        } else {
+                            ""
+                        },
                         style = MaterialTheme.typography.labelLarge,
                         color = if (overQuota) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
@@ -325,7 +333,7 @@ fun HubScreen(
                         ),
                     )
                     Text(
-                        text = state.syncStatus.toLocalizedText(),
+                        text = if (state.isLoaded) state.syncStatus.toLocalizedText() else "",
                         style = MaterialTheme.typography.bodySmall,
                         color = if (state.syncStatus == HubSyncStatus.FAILED) {
                             MaterialTheme.colorScheme.error
