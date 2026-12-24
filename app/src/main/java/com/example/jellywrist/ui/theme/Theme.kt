@@ -25,11 +25,12 @@ fun jellyWristColorScheme(): ColorScheme {
 private fun ColorScheme.toAuroraScheme(): ColorScheme = copy(
     primary = AuroraPrimary,
     primaryContainer = AuroraPrimary,
-    onPrimary = Color(0xFFFFFFFF),
-    onPrimaryContainer = Color(0xFFFFFFFF),
-    secondary = AuroraSecondary,
-    secondaryContainer = AuroraSecondary,
-    onSecondary = Color(0xFFFFFFFF),
+    onPrimary = AuroraBlack,
+    onPrimaryContainer = AuroraBlack,
+    secondary = AuroraPrimary,
+    secondaryContainer = AuroraSurfaceVariant,
+    onSecondary = AuroraBlack,
+    onSecondaryContainer = AuroraOnBackground,
     tertiary = AuroraTertiary,
     onTertiary = Color(0xFF001016),
     surfaceContainerLow = AuroraBlack,
@@ -65,38 +66,18 @@ fun JellyWristTheme(content: @Composable () -> Unit) {
 // --- Reusable gradient brushes ----------------------------------------------
 //
 // Singleton Brush instances: a Brush is immutable and sizes itself at draw time, so
-// there is no reason to allocate a new one per call — these functions used to be
-// called from DrawScope (two allocations per frame while a seek bar animated) and
-// from component recompositions.
+// there is no reason to allocate a new one per call.
 
-private val AuroraGradientBrush: Brush = Brush.linearGradient(listOf(GradientStart, GradientEnd))
+private val LogoGradientBrush: Brush = Brush.linearGradient(listOf(LogoViolet, LogoMagenta))
 
-private val AuroraScrimBottomBrush: Brush = Brush.verticalGradient(
-    0.00f to Color.Transparent,
-    0.45f to Color(0xAA000000),
-    1.00f to Color(0xF2000000),
+private val CoverScrimBrush: Brush = Brush.verticalGradient(
+    0.00f to Color.Black.copy(alpha = 0.60f),
+    0.45f to Color.Black.copy(alpha = 0.42f),
+    1.00f to Color.Black.copy(alpha = 0.75f),
 )
 
-private val AuroraScrimCenterBrush: Brush = Brush.radialGradient(
-    0.0f to Color(0x33000000),
-    1.0f to Color(0xE6000000),
-)
+/** Violet → magenta gradient of the JellyWrist name. For the logo only (DEC-022). */
+fun logoGradient(): Brush = LogoGradientBrush
 
-/**
- * Signature violet → magenta gradient, diagonal top-left → bottom-right.
- * Used for the Play button, the player progress bar, gauges, the active tab
- * indicator, and the Quick Connect code.
- */
-fun auroraGradient(): Brush = AuroraGradientBrush
-
-/**
- * Dark vertical scrim to improve legibility of text placed over full-frame
- * artwork (transparent at the top → nearly opaque at the bottom).
- */
-fun auroraScrimBottom(): Brush = AuroraScrimBottomBrush
-
-/**
- * Soft centered radial scrim, to fade artwork used as a screen background while
- * keeping a halo of color at the center.
- */
-fun auroraScrimCenter(): Brush = AuroraScrimCenterBrush
+/** Darkens a full-screen cover enough for white text and controls to stay readable on it. */
+fun coverScrim(): Brush = CoverScrimBrush

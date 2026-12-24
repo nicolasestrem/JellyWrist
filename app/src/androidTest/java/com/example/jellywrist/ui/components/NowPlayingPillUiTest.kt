@@ -33,7 +33,7 @@ class NowPlayingPillUiTest {
     @Test
     fun playingPill_describesOpenPlayerAction_notPlayPause() {
         var clicks = 0
-        val openPlayerLabel = context.getString(R.string.hub_player_subtitle)
+        val openPlayerLabel = context.getString(R.string.hub_open_player)
 
         composeRule.setContent {
             JellyWristTheme {
@@ -55,7 +55,7 @@ class NowPlayingPillUiTest {
 
     @Test
     fun idlePillWithoutTitle_stillDescribesOpenPlayerAction() {
-        val openPlayerLabel = context.getString(R.string.hub_player_subtitle)
+        val openPlayerLabel = context.getString(R.string.hub_open_player)
 
         composeRule.setContent {
             JellyWristTheme {

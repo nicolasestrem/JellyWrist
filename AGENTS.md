@@ -121,7 +121,11 @@ Report conflicts instead of hiding them.
 
 # CI (.github/workflows/android.yml) runs on push to main and PRs:
 # public-hygiene scan, ./gradlew lintDebug, ./gradlew assembleDebug testDebugUnitTest,
-# and ./gradlew assembleRelease bundleRelease
+# ./gradlew assembleRelease bundleRelease, and ./gradlew assembleSpeed
+
+# speed on a watch: measure the speed build (release build, application ID ending in .speed, its own
+# data and sign-in), never a debug build
+./gradlew installSpeed
 ```
 
 ## Tool-specific reference

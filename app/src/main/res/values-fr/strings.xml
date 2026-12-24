@@ -48,12 +48,6 @@
 
     <!-- Mix aléatoire & statuts -->
     <string name="random_mix_title">Mix aléatoire</string>
-    <plurals name="random_mix_tracks_badge">
-        <item quantity="one">%1$d titre</item>
-        <item quantity="many">%1$d titres</item>
-        <item quantity="other">%1$d titres</item>
-    </plurals>
-    <string name="random_mix_off">Désactivé</string>
     <string name="random_mix_not_synced">Non synchronisé</string>
     <string name="random_mix_pick_label">Limite de titres</string>
     <string name="random_mix_sync">Synchroniser</string>
@@ -86,14 +80,11 @@
     <string name="status_sync_failed">Échec de sync</string>
 
     <!-- Accueil (Hub) -->
-    <string name="hub_player_title">Lecteur audio</string>
-    <string name="hub_player_subtitle">Appuyer pour ouvrir</string>
+    <string name="hub_open_player">Ouvrir le lecteur</string>
+    <string name="hub_nothing_playing">Aucune lecture</string>
     <string name="hub_on_your_watch">Sur la montre</string>
     <string name="hub_get_started_title">Aucune musique</string>
-    <string name="hub_get_started_hint">Épinglez une playlist ou créez un mix.</string>
-    <string name="hub_browse_playlists">Parcourir</string>
     <string name="hub_browse_library">Bibliothèque</string>
-    <string name="hub_random_mix">Mix aléatoire</string>
     <string name="hub_storage_sync">Sync et stockage</string>
 
     <!-- Bibliothèque (Browse) -->
@@ -121,6 +112,8 @@
     </plurals>
     <string name="collection_detail_keep">Garder sur la montre</string>
     <string name="collection_detail_remove">Retirer de la montre</string>
+    <string name="collection_detail_remove_confirm_title">Retirer de la montre ?</string>
+    <string name="collection_detail_remove_confirm_body">Les titres téléchargés sont supprimés de cette montre. Ils restent sur votre serveur.</string>
     <string name="collection_detail_play">Lire</string>
     <plurals name="collection_detail_unsupported_notice">
         <item quantity="one">%1$d piste non lisible sur cette montre</item>
@@ -129,7 +122,6 @@
     </plurals>
 
     <!-- Lecteur (player) -->
-    <string name="player_empty">Aucune lecture en cours.\nChoisissez une collection ou lancez un mix.</string>
     <string name="player_unknown_title">Titre inconnu</string>
     <string name="player_previous">Piste précédente</string>
     <string name="player_play">Lire</string>
@@ -138,6 +130,7 @@
     <string name="player_shuffle">Lecture aléatoire</string>
     <string name="player_repeat">Répéter la liste</string>
     <string name="player_repeat_one">Répéter la piste</string>
+    <string name="player_position">Position de lecture</string>
     <string name="player_open_browse">Bibliothèque</string>
     <string name="player_open_random_mix">Mix aléatoire</string>
 

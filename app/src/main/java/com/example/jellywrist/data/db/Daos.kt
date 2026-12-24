@@ -59,6 +59,9 @@ interface CollectionDao {
     @Query("SELECT * FROM collections WHERE id = :id")
     suspend fun byId(id: String): CollectionEntity?
 
+    @Query("SELECT * FROM collections WHERE id IN (:ids)")
+    suspend fun byIds(ids: List<String>): List<CollectionEntity>
+
     @Query("SELECT * FROM collections WHERE id = :id")
     fun observeById(id: String): Flow<CollectionEntity?>
 

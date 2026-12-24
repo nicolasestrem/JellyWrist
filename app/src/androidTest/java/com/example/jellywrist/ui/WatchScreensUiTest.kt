@@ -5,8 +5,9 @@ import android.graphics.Bitmap
 import android.os.ParcelFileDescriptor
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -31,11 +32,10 @@ import com.example.jellywrist.ui.screens.browse.BrowseCategory
 import com.example.jellywrist.ui.screens.browse.BrowseScreen
 import com.example.jellywrist.ui.screens.browse.BrowseUiState
 import com.example.jellywrist.ui.screens.browse.CollectionItemUi
-import com.example.jellywrist.ui.screens.hub.CollectionSyncStatus
+import com.example.jellywrist.ui.screens.browse.CollectionSyncStatus
 import com.example.jellywrist.ui.screens.hub.HubScreen
 import com.example.jellywrist.ui.screens.hub.HubSyncStatus
 import com.example.jellywrist.ui.screens.hub.HubUiState
-import com.example.jellywrist.ui.screens.hub.PinnedCollectionUi
 import com.example.jellywrist.ui.screens.library.CollectionDetailScreen
 import com.example.jellywrist.ui.screens.library.CollectionDetailUiState
 import com.example.jellywrist.ui.screens.library.TrackRowUi
@@ -53,7 +53,6 @@ import com.example.jellywrist.ui.screens.sync.SyncTrackUi
 import com.example.jellywrist.ui.screens.sync.SyncUiState
 import com.example.jellywrist.ui.theme.JellyWristTheme
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -82,7 +81,6 @@ class WatchScreensUiTest {
         artist = "Synth Collective",
         artworkUri = null,
         isPlaying = true,
-        positionMs = 65_000L,
         durationMs = 210_000L,
         shuffle = false,
         repeatMode = Player.REPEAT_MODE_OFF,
@@ -198,91 +196,61 @@ class WatchScreensUiTest {
         }
     }
 
-    @Test
-    fun hubScreen_rendersHeroAndPinnedOrder_andQuickActionsWork() {
-        var openedPlayer = 0
-        var openedBrowse = 0
-        var openedRandomMix = 0
-        var openedSync = 0
-        var openedSettings = 0
+    private fun tapDescription(description: String) {
+        composeRule.onNodeWithContentDescription(description).assertIsDisplayed().performClick()
+    }
 
-        val state = HubUiState(
-            isLoaded = true,
-            pinnedCollections = listOf(
-                PinnedCollectionUi(
-                    id = "pl-1",
-                    name = "Evening Commute",
-                    isLocalRandomMix = false,
-                    imageTag = null,
-                    status = CollectionSyncStatus.Ready(ready = 18, total = 18),
-                ),
-                PinnedCollectionUi(
-                    id = "local-random-songs",
-                    name = "Random mix (100)",
-                    isLocalRandomMix = true,
-                    imageTag = null,
-                    status = CollectionSyncStatus.Downloading(done = 12, total = 100),
-                ),
-            ),
-            randomMixActiveCount = 100,
-            usedBytes = 1_610_612_736L,
-            quotaBytes = 6L * 1024L * 1024L * 1024L,
-            syncStatus = HubSyncStatus.SYNCING,
-            baseUrl = "https://jellyfin.example.com",
-        )
+    @Test
+    fun hubScreen_saysNothingAboutMusicBeforeItIsLoaded() {
+        setWearContent {
+            HubScreen(
+                state = HubUiState(),
+                playerSnapshot = PlayerUiSnapshot(),
+                onTogglePlayPause = {},
+                onOpenPlayer = {},
+                onOpenBrowse = {},
+                onOpenRandomMix = {},
+                onOpenSync = {},
+                onOpenSettings = {},
+            )
+        }
+
+        composeRule.onNodeWithContentDescription(context.getString(R.string.hub_browse_library)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.hub_get_started_title)).assertDoesNotExist()
+    }
+
+    @Test
+    fun hubScreen_showsCurrentTrackAndOpensEveryDestination() {
+        val opened = mutableListOf<String>()
 
         setWearContent {
             HubScreen(
-                state = state,
+                state = HubUiState(isLoaded = true, hasMusicOnWatch = true, syncStatus = HubSyncStatus.SYNCING),
                 playerSnapshot = activeSnapshot,
-                onTogglePlayPause = {},
-                onOpenPlayer = { openedPlayer++ },
-                onCollectionClick = {},
-                onOpenBrowse = { openedBrowse++ },
-                onOpenRandomMix = { openedRandomMix++ },
-                onOpenSync = { openedSync++ },
-                onOpenSettings = { openedSettings++ },
+                onTogglePlayPause = { opened += "pause" },
+                onOpenPlayer = { opened += "player" },
+                onOpenBrowse = { opened += "browse" },
+                onOpenRandomMix = { opened += "mix" },
+                onOpenSync = { opened += "sync" },
+                onOpenSettings = { opened += "settings" },
             )
         }
 
         captureShot("01_hub.png")
 
         composeRule.onNodeWithText("Midnight Signal").assertIsDisplayed().performClick()
-        assertEquals(1, openedPlayer)
-
-        val playlistBounds = composeRule.onNodeWithText("Evening Commute").getUnclippedBoundsInRoot()
-        val randomTitle = context.getString(R.string.random_mix_title)
-        val randomBounds = composeRule.onAllNodesWithText(randomTitle).onFirst().getUnclippedBoundsInRoot()
-        assertTrue(
-            "Selected playlist must appear before random mix",
-            playlistBounds.top < randomBounds.top,
+        tapDescription(context.getString(R.string.player_pause))
+        tapDescription(context.getString(R.string.hub_browse_library))
+        tapDescription(context.getString(R.string.random_mix_title))
+        tapDescription(
+            "${context.getString(R.string.hub_storage_sync)}, ${context.getString(R.string.downloads_syncing)}",
         )
-
-        val browseLabel = context.getString(R.string.hub_browse_library)
-        scrollToText(browseLabel)
-        composeRule.onNodeWithText(browseLabel).performClick()
-        assertEquals(1, openedBrowse)
-
-        val randomActionLabel = context.getString(R.string.hub_random_mix)
-        val randomBadge = context.resources.getQuantityString(R.plurals.random_mix_tracks_badge, 100, 100)
-        scrollToText(randomBadge)
-        composeRule.onNode(hasText(randomActionLabel) and hasText(randomBadge)).performClick()
-        assertEquals(1, openedRandomMix)
-
-        val syncLabel = context.getString(R.string.hub_storage_sync)
-        scrollToText(syncLabel)
-        composeRule.onNodeWithText(syncLabel).performClick()
-        assertEquals(1, openedSync)
-
-        val settingsLabel = context.getString(R.string.library_nav_settings)
-        scrollToText(settingsLabel)
-        composeRule.onNodeWithText(settingsLabel).performClick()
-        assertEquals(1, openedSettings)
+        tapDescription(context.getString(R.string.library_nav_settings))
+        assertEquals(listOf("player", "pause", "browse", "mix", "sync", "settings"), opened)
     }
 
     @Test
-    fun browseScreen_showsNowPlayingPillAndThreeCategories() {
-        var openedPlayer = 0
+    fun browseScreen_showsThreeCategoriesAndOpensCollections() {
         val selectedCategories = mutableListOf<BrowseCategory>()
         val clickedCollections = mutableListOf<String>()
 
@@ -318,8 +286,6 @@ class WatchScreensUiTest {
         setWearContent {
             BrowseScreen(
                 state = state,
-                playerSnapshot = activeSnapshot,
-                onOpenPlayer = { openedPlayer++ },
                 onCategoryChange = { selectedCategories.add(it) },
                 onRefresh = {},
                 onShowMore = {},
@@ -330,19 +296,39 @@ class WatchScreensUiTest {
 
         captureShot("02_browse.png")
 
-        composeRule.onNodeWithText("Midnight Signal").assertIsDisplayed().performClick()
-        assertEquals(1, openedPlayer)
-
-        val playlistsTab = context.getString(R.string.library_tab_playlists)
-        val albumsTab = context.getString(R.string.library_tab_albums)
-        val artistsTab = context.getString(R.string.library_tab_artists)
-        composeRule.onNodeWithText(playlistsTab).assertIsDisplayed()
-        composeRule.onNodeWithText(albumsTab).assertIsDisplayed().performClick()
-        composeRule.onNodeWithText(artistsTab).assertIsDisplayed().performClick()
+        composeRule.onNodeWithContentDescription(context.getString(R.string.library_tab_playlists)).assertIsSelected()
+        tapDescription(context.getString(R.string.library_tab_albums))
+        tapDescription(context.getString(R.string.library_tab_artists))
         assertEquals(listOf(BrowseCategory.ALBUMS, BrowseCategory.ARTISTS), selectedCategories)
 
         composeRule.onNodeWithText("Evening Commute").performClick()
         assertEquals(listOf("pl-1"), clickedCollections)
+    }
+
+    @Test
+    fun browseScreen_keepsItsPositionWhenComingBack() {
+        val items = (1..20).map { i ->
+            CollectionItemUi("pl-$i", "Playlist $i", false, null, 0L, i, pinned = false)
+        }
+        val restoration = StateRestorationTester(composeRule)
+        restoration.setContent {
+            JellyWristTheme {
+                AppScaffold {
+                    BrowseScreen(
+                        state = BrowseUiState(items = items),
+                        onCategoryChange = {},
+                        onRefresh = {},
+                        onShowMore = {},
+                        onCollectionClick = {},
+                        onOpenSettings = {},
+                    )
+                }
+            }
+        }
+
+        scrollToText("Playlist 8")
+        restoration.emulateSavedInstanceStateRestore()
+        composeRule.onNodeWithText("Playlist 8").assertIsDisplayed()
     }
 
     @Test
@@ -410,10 +396,11 @@ class WatchScreensUiTest {
     }
 
     @Test
-    fun collectionDetailScreen_rendersControlsAndBoundedTracks() {
+    fun collectionDetailScreen_playsShufflesAndListsTracks() {
         var toggledPin = 0
         var played = 0
-        var openedPlayer = 0
+        var shuffled = 0
+        val clickedTracks = mutableListOf<Int>()
 
         val state = CollectionDetailUiState(
             collectionName = "Evening Commute",
@@ -422,10 +409,9 @@ class WatchScreensUiTest {
             estimatedBytes = 420_000_000L,
             totalTrackCount = 18,
             readyCount = 12,
-            unsupportedCount = 2,
             visibleTracks = listOf(
-                TrackRowUi("t1", "Solar Drift", "Aurora Echo", null, TrackState.READY, 0),
-                TrackRowUi("t2", "Night Pulse", "Vector", null, TrackState.DOWNLOADING, 1),
+                TrackRowUi("t1", "Solar Drift", "Aurora Echo", 200_000L, TrackState.READY, 0),
+                TrackRowUi("t2", "Night Pulse", "Vector", 180_000L, TrackState.DOWNLOADING, 1),
             ),
             remainingTrackCount = 0,
             baseUrl = "https://jellyfin.example.com",
@@ -434,36 +420,57 @@ class WatchScreensUiTest {
         setWearContent {
             CollectionDetailScreen(
                 state = state,
-                playerSnapshot = activeSnapshot,
-                onOpenPlayer = { openedPlayer++ },
+                currentTrackId = "t1",
                 onTogglePinned = { toggledPin++ },
                 onConfirmConsent = {},
                 onDismissConsent = {},
                 onRefresh = {},
                 onShowMore = {},
                 onPlayCollection = { played++ },
-                onTrackClick = {},
+                onShuffleCollection = { shuffled++ },
+                onTrackClick = { clickedTracks.add(it) },
                 onOpenSettings = {},
             )
         }
 
         captureShot("04_collection_detail.png")
 
-        composeRule.onNodeWithText("Midnight Signal").assertIsDisplayed().performClick()
-        assertEquals(1, openedPlayer)
-
-        val removeLabel = context.getString(R.string.collection_detail_remove)
-        scrollToText(removeLabel)
-        composeRule.onNodeWithText(removeLabel).performClick()
-        assertEquals(1, toggledPin)
-
-        val playLabel = context.getString(R.string.collection_detail_play)
-        scrollToText(playLabel)
-        composeRule.onNodeWithText(playLabel).performClick()
+        tapDescription(context.getString(R.string.collection_detail_play))
+        tapDescription(context.getString(R.string.player_shuffle))
         assertEquals(1, played)
+        assertEquals(1, shuffled)
 
         scrollToText("Solar Drift")
-        composeRule.onNodeWithText("Solar Drift").assertIsDisplayed()
+        composeRule.onNodeWithText("Solar Drift").assertIsDisplayed().performClick()
+        assertEquals(listOf(0), clickedTracks)
+        composeRule.onNodeWithText("Night Pulse").assertIsNotEnabled()
+        assertEquals(0, toggledPin)
+    }
+
+    @Test
+    fun collectionDetailScreen_asksBeforeRemoving() {
+        var toggledPin = 0
+
+        setWearContent {
+            CollectionDetailScreen(
+                state = CollectionDetailUiState(collectionName = "Mix", pinned = true, totalTrackCount = 1, readyCount = 1),
+                currentTrackId = null,
+                onTogglePinned = { toggledPin++ },
+                onConfirmConsent = {},
+                onDismissConsent = {},
+                onRefresh = {},
+                onShowMore = {},
+                onPlayCollection = {},
+                onShuffleCollection = {},
+                onTrackClick = {},
+                onOpenSettings = {},
+            )
+        }
+
+        tapDescription(context.getString(R.string.collection_detail_remove))
+        composeRule.onNodeWithText(context.getString(R.string.collection_detail_remove_confirm_title))
+            .assertIsDisplayed()
+        assertEquals(0, toggledPin)
     }
 
     @Test
@@ -588,6 +595,7 @@ class WatchScreensUiTest {
         setWearContent {
             PlayerScreen(
                 snapshot = activeSnapshot,
+                positionMs = { 65_000L },
                 onTogglePlayPause = { playPauseTaps++ },
                 onNext = { nextTaps++ },
                 onPrevious = {},
@@ -616,6 +624,7 @@ class WatchScreensUiTest {
         setWearContent {
             PlayerScreen(
                 snapshot = PlayerUiSnapshot(),
+                positionMs = { 65_000L },
                 onTogglePlayPause = {},
                 onNext = {},
                 onPrevious = {},

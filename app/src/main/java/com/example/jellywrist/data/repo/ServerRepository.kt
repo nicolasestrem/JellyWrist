@@ -3,8 +3,10 @@ package com.example.jellywrist.data.repo
 import com.example.jellywrist.data.jellyfin.JellyfinBackend
 import com.example.jellywrist.data.jellyfin.UrlNormalizer
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.api.operations.SystemApi
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -94,7 +96,12 @@ class ServerRepository @Inject constructor(
     suspend fun validateServer(rawUrl: String): ServerValidation {
         val candidates = UrlNormalizer.candidates(rawUrl)
         if (candidates.isEmpty()) return ServerValidation.InvalidUrl(rawUrl)
+        // The first probe also builds the SDK and its TLS client, which takes long enough
+        // to freeze the screen if done on the caller's thread.
+        return withContext(Dispatchers.IO) { probe(rawUrl, candidates) }
+    }
 
+    private suspend fun probe(rawUrl: String, candidates: List<String>): ServerValidation {
         var lastFailure: ServerValidation.Unreachable? = null
 
         for (url in candidates) {

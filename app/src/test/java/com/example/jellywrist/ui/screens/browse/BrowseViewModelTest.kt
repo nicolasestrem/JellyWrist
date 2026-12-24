@@ -4,7 +4,10 @@ import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import com.example.jellywrist.data.auth.AuthSession
 import com.example.jellywrist.data.db.CollectionEntity
+import com.example.jellywrist.data.db.CollectionTrackEntity
 import com.example.jellywrist.data.db.CollectionType
+import com.example.jellywrist.data.db.TrackEntity
+import com.example.jellywrist.data.db.TrackState
 import com.example.jellywrist.data.jellyfin.JellyfinBackend
 import com.example.jellywrist.data.repo.AuthRepository
 import com.example.jellywrist.data.repo.LibraryRepository
@@ -158,6 +161,48 @@ class BrowseViewModelTest {
             assertEquals("Art1", artistsState.items.single().name)
             assertEquals(3, requests.size)
 
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `collections kept on the watch come first, with their progress`() = runTest {
+        collectionDao.upsertAll(
+            listOf(
+                CollectionEntity(id = "a", type = CollectionType.PLAYLIST, name = "Alpha"),
+                CollectionEntity(
+                    id = LibraryRepository.RANDOM_COLLECTION_ID,
+                    type = CollectionType.PLAYLIST,
+                    name = "A mix",
+                    pinned = true,
+                    localOnly = true,
+                ),
+                CollectionEntity(id = "z", type = CollectionType.PLAYLIST, name = "Zulu", pinned = true),
+                CollectionEntity(id = "k", type = CollectionType.PLAYLIST, name = "Kilo", pinned = true),
+            ),
+        )
+        trackDao.upsertAll(
+            listOf(
+                TrackEntity(id = "t1", title = "One", state = TrackState.READY),
+                TrackEntity(id = "t2", title = "Two", state = TrackState.ERROR),
+                TrackEntity(id = "t3", title = "Three", state = TrackState.PENDING_BUDGET),
+            ),
+        )
+        collectionTrackDao.insertAll(
+            listOf(
+                CollectionTrackEntity("k", "t1", 0),
+                CollectionTrackEntity("k", "t2", 1),
+                CollectionTrackEntity("z", "t3", 0),
+            ),
+        )
+        val vm = createViewModel(refreshOnInit = false)
+
+        vm.uiState.test {
+            val items = awaitMatching { it.items.size == 4 }.items
+            assertEquals(listOf("k", "z", LibraryRepository.RANDOM_COLLECTION_ID, "a"), items.map { it.id })
+            assertEquals(CollectionSyncStatus.Errors(1), items[0].status)
+            assertEquals(CollectionSyncStatus.WaitingForSpace, items[1].status)
+            assertNull(items[3].status)
             cancelAndIgnoreRemainingEvents()
         }
     }

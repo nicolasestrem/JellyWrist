@@ -13,6 +13,7 @@ import com.example.jellywrist.BuildConfig
 import com.example.jellywrist.data.auth.TokenStore
 import com.example.jellywrist.data.jellyfin.JellyfinUrls
 import com.example.jellywrist.data.net.JellyDataSource
+import dagger.Lazy
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -82,14 +83,17 @@ object MediaModule {
      * Headers are recomputed on each connection open: a download enqueued before a
      * re-login must restart with the current token. The token is never placed in URL
      * parameters — it must not appear in server logs or in a cache key (REQ-005).
+     *
+     * [Lazy]: screens inject the download engine on the main thread, and building the client
+     * there blocks it. The first download builds it on its own thread instead.
      */
     @Provides
     @Singleton
     @UpstreamDataSource
     fun provideUpstreamDataSourceFactory(
-        okHttpClient: OkHttpClient,
+        okHttpClient: Lazy<OkHttpClient>,
         tokenStore: TokenStore,
-    ): DataSource.Factory = JellyDataSource.Factory(okHttpClient) {
+    ): DataSource.Factory = JellyDataSource.Factory({ okHttpClient.get().newCall(it) }) {
         tokenStore.load().sessionOrNull
             ?.let { session ->
                 mapOf(

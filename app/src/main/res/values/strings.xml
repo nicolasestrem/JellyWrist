@@ -49,11 +49,6 @@
 
     <!-- Random mix & status labels -->
     <string name="random_mix_title">Random mix</string>
-    <plurals name="random_mix_tracks_badge">
-        <item quantity="one">%1$d track</item>
-        <item quantity="other">%1$d tracks</item>
-    </plurals>
-    <string name="random_mix_off">Off</string>
     <string name="random_mix_not_synced">Not synced yet</string>
     <string name="random_mix_pick_label">Track limit</string>
     <string name="random_mix_sync">Sync Mix</string>
@@ -83,14 +78,11 @@
     <string name="status_sync_failed">Sync failed</string>
 
     <!-- Hub -->
-    <string name="hub_player_title">Audio Player</string>
-    <string name="hub_player_subtitle">Tap to open player</string>
+    <string name="hub_open_player">Open player</string>
+    <string name="hub_nothing_playing">Nothing playing</string>
     <string name="hub_on_your_watch">On Your Watch</string>
     <string name="hub_get_started_title">No music on watch</string>
-    <string name="hub_get_started_hint">Pin a playlist or create a random mix.</string>
-    <string name="hub_browse_playlists">Browse Playlists</string>
     <string name="hub_browse_library">Browse Library</string>
-    <string name="hub_random_mix">Random Mix</string>
     <string name="hub_storage_sync">Sync &amp; Storage</string>
 
     <!-- Browse -->
@@ -115,6 +107,8 @@
     </plurals>
     <string name="collection_detail_keep">Keep on watch</string>
     <string name="collection_detail_remove">Remove from watch</string>
+    <string name="collection_detail_remove_confirm_title">Remove from watch?</string>
+    <string name="collection_detail_remove_confirm_body">The downloaded songs are deleted from this watch. They stay on your server.</string>
     <string name="collection_detail_play">Play</string>
     <plurals name="collection_detail_unsupported_notice">
         <item quantity="one">%1$d track can\'t be played on this watch</item>
@@ -122,7 +116,6 @@
     </plurals>
 
     <!-- Player -->
-    <string name="player_empty">Nothing playing.\nPick a collection or start a mix.</string>
     <string name="player_unknown_title">Unknown title</string>
     <string name="player_previous">Previous track</string>
     <string name="player_play">Play</string>
@@ -131,6 +124,7 @@
     <string name="player_shuffle">Shuffle</string>
     <string name="player_repeat">Repeat playlist</string>
     <string name="player_repeat_one">Repeat track</string>
+    <string name="player_position">Playback position</string>
     <string name="player_open_browse">Browse Library</string>
     <string name="player_open_random_mix">Random Mix</string>
 

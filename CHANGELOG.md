@@ -7,6 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- **Speed-test build**: `./gradlew installSpeed` installs the release build under its own application ID
+  (`com.leophir.jellywrist.speed`) and its own server device ID, so real speed can be measured on a
+  watch without touching the everyday app, its music or its sign-in. The hub now reports when it is
+  fully drawn.
 - **Approval before unencrypted HTTP (`DEC-020`)**: when no protocol is typed and the server only
   answers over HTTP, sign-in waits for the user's approval on a screen showing the full address.
   The Quick Connect screen shows the address in use and marks plain HTTP as not encrypted. HTTP
@@ -40,6 +44,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   consent-before-mutation.
 
 ### Changed
+- **Round music screens (`DEC-022`)**: Home, Library, album and playlist pages, songs and the player
+  follow the round screen instead of stacking rectangular rows. Covers fill the screen, buttons sit
+  along the curve, and playback progress runs around the edge (slide along it to seek). Collections
+  kept on the watch come first in the library, a shuffle button starts a collection in random order,
+  and removing a collection asks first. One lilac accent replaces the violet and magenta gradient,
+  which stays on the JellyWrist name.
 - **Sync conditions are opt-in (`DEC-021`)**: "Only while charging" and "Wi-Fi only" are off by default.
   Choices already saved are kept. Turning "Only while charging" off resumes paused downloads at once,
   and the download service no longer starts when nothing is left to download.
@@ -83,6 +93,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the draw clamp and the persisted-preference clamp cannot drift.
 
 ### Fixed
+- **Server answers no longer read on the main thread**: the Jellyfin SDK reads and parses responses
+  on its caller's thread. Bodies are now read on OkHttp's thread (`BufferedBodyInterceptor`), and
+  library refreshes, server checks and Quick Connect calls run off the main thread.
+- **No more freeze while the network client is built**: its TLS setup blocked the main thread for
+  up to 919 ms on a watch. Every first use now happens in the background.
+- **Track counts of unopened albums and playlists**: the library asks the server for the count and
+  no longer replaces a known count with 0.
+- **Less redrawing**: the playback position no longer travels with the state every screen observes,
+  so lists are not rebuilt each second during playback. A library refresh looks up known items in
+  batches and writes only what changed.
 - **Crash after a watch restart**: the download service is no longer started while Android is
   delivering `BOOT_COMPLETED`, which Android 15+ answers with a fatal exception for `dataSync`
   services (`ForegroundStartGate`). Pending downloads resume when the app is opened, including on a
@@ -94,8 +114,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   kept on the watch, and such albums no longer keep a finished manual sync marked as running, which
   let later downloads ignore the charging and Wi-Fi settings.
 - **Tile language**: the tile is redrawn when the watch language changes, not up to an hour later.
-- **Hub and library labels**: the hub no longer shows "no music" for a moment while its data loads, and
-  a collection whose track count is unknown no longer reads "0 tracks".
+- **Hub and library labels**: the hub no longer shows "no music", "Off", "Synced" or 0 bytes used for a
+  moment while its data loads, and a collection whose track count is unknown no longer reads "0 tracks".
 - **No protocol change through redirects (`DEC-020`)**: the shared HTTP client no longer follows
   redirects between HTTP and HTTPS. This covers sign-in, cover art and downloads: a server whose
   `http://` address redirects to HTTPS must be entered with `https://`.

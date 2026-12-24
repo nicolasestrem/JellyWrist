@@ -13,7 +13,9 @@ import com.example.jellywrist.data.settings.SyncSettings
 import com.example.jellywrist.sync.SyncControl
 import com.example.jellywrist.util.SyncTrace
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.artistsApi
 import org.jellyfin.sdk.api.client.extensions.itemsApi
@@ -44,6 +46,10 @@ import javax.inject.Singleton
  * The codec is kept in [TrackEntity.codec]; the [TrackState.UNSUPPORTED] marking
  * happens at the end of the download (DEC-003: we download anyway, DEC-004: we
  * report instead of failing at playback).
+ *
+ * **Off the main thread:** the SDK parses JSON on the caller's thread and view models call
+ * from the main one, so every refresh switches to [Dispatchers.Default]. A refresh also
+ * writes only the rows that changed: any write makes Room re-emit to every open list.
  *
  * REQ-002: all calls go through the official SDK — no manual HTTP here.
  */
@@ -88,44 +94,46 @@ class LibraryRepository @Inject constructor(
      * @return the number of songs retained
      */
     suspend fun syncRandomSongs(count: Int = RANDOM_DEFAULT_COUNT): Result<Int> = runCatching {
-        val targetCount = count.coerceIn(RANDOM_MIN_COUNT, RANDOM_MAX_COUNT)
-        val session = authRepository.currentSession() ?: error("No session")
-        val api = backend.apiClient(session.baseUrl, session.accessToken)
+        withContext(Dispatchers.Default) {
+            val targetCount = count.coerceIn(RANDOM_MIN_COUNT, RANDOM_MAX_COUNT)
+            val session = authRepository.currentSession() ?: error("No session")
+            val api = backend.apiClient(session.baseUrl, session.accessToken)
 
-        val items = api.itemsApi.getItems(
-            userId = session.userId.toUUID(),
-            includeItemTypes = listOf(BaseItemKind.AUDIO),
-            recursive = true,
-            sortBy = listOf(ItemSortBy.RANDOM),
-            fields = listOf(ItemFields.MEDIA_SOURCES),
-            limit = targetCount,
-        ).content.items
+            val items = api.itemsApi.getItems(
+                userId = session.userId.toUUID(),
+                includeItemTypes = listOf(BaseItemKind.AUDIO),
+                recursive = true,
+                sortBy = listOf(ItemSortBy.RANDOM),
+                fields = listOf(ItemFields.MEDIA_SOURCES),
+                limit = targetCount,
+            ).content.items
 
-        if (items.isEmpty()) return@runCatching 0
+            if (items.isEmpty()) return@withContext 0
 
-        val tracks = items.map { it.toTrackEntity() }
-        val merged = mergeTracks(tracks)
+            val tracks = items.map { it.toTrackEntity() }
+            val merged = mergeTracks(tracks)
 
-        collectionDao.upsertAll(
-            listOf(
-                CollectionEntity(
-                    id = RANDOM_COLLECTION_ID,
-                    type = CollectionType.PLAYLIST,
-                    name = "Random mix ($targetCount)",
-                    pinned = true,
-                    localOnly = true,
-                    estimatedBytes = merged.sumOf { it.sizeBytes },
-                    trackCount = merged.size,
+            collectionDao.upsertAll(
+                listOf(
+                    CollectionEntity(
+                        id = RANDOM_COLLECTION_ID,
+                        type = CollectionType.PLAYLIST,
+                        name = "Random mix ($targetCount)",
+                        pinned = true,
+                        localOnly = true,
+                        estimatedBytes = merged.sumOf { it.sizeBytes },
+                        trackCount = merged.size,
+                    ),
                 ),
-            ),
-        )
-        collectionTrackDao.replaceContent(
-            RANDOM_COLLECTION_ID,
-            merged.mapIndexed { index, track ->
-                CollectionTrackEntity(RANDOM_COLLECTION_ID, track.id, index)
-            },
-        )
-        merged.size
+            )
+            collectionTrackDao.replaceContent(
+                RANDOM_COLLECTION_ID,
+                merged.mapIndexed { index, track ->
+                    CollectionTrackEntity(RANDOM_COLLECTION_ID, track.id, index)
+                },
+            )
+            merged.size
+        }
     }
 
     /**
@@ -171,62 +179,70 @@ class LibraryRepository @Inject constructor(
      * @return [Result.failure] on network/HTTP error — the Room cache stays intact.
      */
     suspend fun refreshCollections(type: CollectionType): Result<Unit> = runCatching {
-        val session = authRepository.currentSession() ?: error("No session")
-        val api = backend.apiClient(session.baseUrl, session.accessToken)
-        val userId = session.userId.toUUID()
+        withContext(Dispatchers.Default) {
+            val session = authRepository.currentSession() ?: error("No session")
+            val api = backend.apiClient(session.baseUrl, session.accessToken)
+            val userId = session.userId.toUUID()
 
-        val items = when (type) {
-            CollectionType.PLAYLIST -> fetchAllItems { start ->
-                api.itemsApi.getItems(
-                    userId = userId,
-                    includeItemTypes = listOf(BaseItemKind.PLAYLIST),
-                    recursive = true,
-                    sortBy = listOf(ItemSortBy.SORT_NAME),
-                    sortOrder = listOf(SortOrder.ASCENDING),
-                    startIndex = start,
-                    limit = PAGE_SIZE,
-                ).content.items
+            val items = when (type) {
+                CollectionType.PLAYLIST -> fetchAllItems { start ->
+                    api.itemsApi.getItems(
+                        userId = userId,
+                        includeItemTypes = listOf(BaseItemKind.PLAYLIST),
+                        recursive = true,
+                        sortBy = listOf(ItemSortBy.SORT_NAME),
+                        sortOrder = listOf(SortOrder.ASCENDING),
+                        fields = listOf(ItemFields.CHILD_COUNT),
+                        startIndex = start,
+                        limit = PAGE_SIZE,
+                    ).content.items
+                }
+
+                CollectionType.ALBUM -> fetchAllItems { start ->
+                    api.itemsApi.getItems(
+                        userId = userId,
+                        includeItemTypes = listOf(BaseItemKind.MUSIC_ALBUM),
+                        recursive = true,
+                        sortBy = listOf(ItemSortBy.SORT_NAME),
+                        sortOrder = listOf(SortOrder.ASCENDING),
+                        fields = listOf(ItemFields.CHILD_COUNT),
+                        startIndex = start,
+                        limit = PAGE_SIZE,
+                    ).content.items
+                }
+
+                CollectionType.ARTIST -> fetchAllItems { start ->
+                    api.artistsApi.getAlbumArtists(
+                        userId = userId,
+                        sortBy = listOf(ItemSortBy.SORT_NAME),
+                        sortOrder = listOf(SortOrder.ASCENDING),
+                        startIndex = start,
+                        limit = PAGE_SIZE,
+                    ).content.items
+                }
             }
 
-            CollectionType.ALBUM -> fetchAllItems { start ->
-                api.itemsApi.getItems(
-                    userId = userId,
-                    includeItemTypes = listOf(BaseItemKind.MUSIC_ALBUM),
-                    recursive = true,
-                    sortBy = listOf(ItemSortBy.SORT_NAME),
-                    sortOrder = listOf(SortOrder.ASCENDING),
-                    startIndex = start,
-                    limit = PAGE_SIZE,
-                ).content.items
-            }
-
-            CollectionType.ARTIST -> fetchAllItems { start ->
-                api.artistsApi.getAlbumArtists(
-                    userId = userId,
-                    sortBy = listOf(ItemSortBy.SORT_NAME),
-                    sortOrder = listOf(SortOrder.ASCENDING),
-                    startIndex = start,
-                    limit = PAGE_SIZE,
-                ).content.items
-            }
-        }
-
-        // A metadata refresh owns neither the pin nor the sync state: merge.
-        val merged = items.map { it.toCollectionEntity(type) }.map { incoming ->
-            val existing = collectionDao.byId(incoming.id)
-            if (existing == null) {
-                incoming
-            } else {
-                incoming.copy(
+            // A metadata refresh owns neither the pin nor the sync state: merge.
+            val incoming = items.map { it.toCollectionEntity(type) }
+            // The server may omit the count: keep the one already known rather than show 0.
+            val uncounted = items.filter { it.childCount == null }.map { it.id.toString() }.toSet()
+            // Chunked: SQLite caps the parameters of one query, and a library has no size limit.
+            val existingById = incoming.map { it.id }.chunked(PAGE_SIZE)
+                .flatMap { collectionDao.byIds(it) }
+                .associateBy { it.id }
+            val changed = incoming.mapNotNull { fresh ->
+                val existing = existingById[fresh.id] ?: return@mapNotNull fresh
+                fresh.copy(
+                    trackCount = if (fresh.id in uncounted) existing.trackCount else fresh.trackCount,
                     pinned = existing.pinned,
                     lastSyncAtEpochMs = existing.lastSyncAtEpochMs,
                     reconWatermark = existing.reconWatermark,
                     estimatedBytes = existing.estimatedBytes,
-                )
+                ).takeIf { it != existing }
             }
-        }
 
-        collectionDao.upsertAll(merged)
+            if (changed.isNotEmpty()) collectionDao.upsertAll(changed)
+        }
     }
 
     /**
@@ -240,73 +256,77 @@ class LibraryRepository @Inject constructor(
      * must be real (PLAN.md §4.4).
      */
     suspend fun refreshTracks(collectionId: String): Result<Unit> = runCatching {
-        val session = authRepository.currentSession() ?: error("No session")
-        val collection = collectionDao.byId(collectionId)
-            ?: error("Unknown collection: $collectionId")
-        if (collection.localOnly) {
-            // A local-only collection (the random mix) is assembled on the watch: it has no
-            // server counterpart and its id is not a Jellyfin UUID, so handing it to the SDK
-            // threw "Invalid UUID string" — straight onto the detail screen, and swallowed
-            // inside setPinned. Its content is already authoritative here; the sync engine
-            // reconciles it by identity (SyncEngine step 2), so there is nothing to fetch.
-            return@runCatching
+        withContext(Dispatchers.Default) {
+            val session = authRepository.currentSession() ?: error("No session")
+            val collection = collectionDao.byId(collectionId)
+                ?: error("Unknown collection: $collectionId")
+            if (collection.localOnly) {
+                // A local-only collection (the random mix) is assembled on the watch: it has no
+                // server counterpart and its id is not a Jellyfin UUID, so handing it to the SDK
+                // threw "Invalid UUID string" — straight onto the detail screen, and swallowed
+                // inside setPinned. Its content is already authoritative here; the sync engine
+                // reconciles it by identity (SyncEngine step 2), so there is nothing to fetch.
+                return@withContext
+            }
+            val api = backend.apiClient(session.baseUrl, session.accessToken)
+            val userId = session.userId.toUUID()
+            val collectionUuid = collectionId.toUUID()
+
+            val items = when (collection.type) {
+                CollectionType.PLAYLIST -> fetchAllItems { start ->
+                    api.playlistsApi.getPlaylistItems(
+                        playlistId = collectionUuid,
+                        userId = userId,
+                        fields = listOf(ItemFields.MEDIA_SOURCES),
+                        startIndex = start,
+                        limit = PAGE_SIZE,
+                    ).content.items
+                }
+
+                CollectionType.ALBUM -> fetchAllItems { start ->
+                    api.itemsApi.getItems(
+                        userId = userId,
+                        parentId = collectionUuid,
+                        includeItemTypes = listOf(BaseItemKind.AUDIO),
+                        recursive = true,
+                        sortBy = listOf(ItemSortBy.INDEX_NUMBER),
+                        sortOrder = listOf(SortOrder.ASCENDING),
+                        fields = listOf(ItemFields.MEDIA_SOURCES),
+                        startIndex = start,
+                        limit = PAGE_SIZE,
+                    ).content.items
+                }
+
+                CollectionType.ARTIST -> fetchAllItems { start ->
+                    api.itemsApi.getItems(
+                        userId = userId,
+                        artistIds = listOf(collectionUuid),
+                        includeItemTypes = listOf(BaseItemKind.AUDIO),
+                        recursive = true,
+                        sortBy = listOf(ItemSortBy.ALBUM, ItemSortBy.INDEX_NUMBER),
+                        sortOrder = listOf(SortOrder.ASCENDING),
+                        fields = listOf(ItemFields.MEDIA_SOURCES),
+                        startIndex = start,
+                        limit = PAGE_SIZE,
+                    ).content.items
+                }
+            }
+
+            val mergedTracks = mergeTracks(items.map { it.toTrackEntity() })
+            val mergedIds = mergedTracks.map { it.id }
+            if (collectionTrackDao.trackIds(collectionId) != mergedIds) {
+                collectionTrackDao.replaceContent(
+                    collectionId,
+                    mergedIds.mapIndexed { index, trackId ->
+                        CollectionTrackEntity(collectionId = collectionId, trackId = trackId, sortIndex = index)
+                    },
+                )
+            }
+            val totalBytes = mergedTracks.sumOf { it.sizeBytes }
+            if (collection.estimatedBytes != totalBytes || collection.trackCount != mergedTracks.size) {
+                collectionDao.updateSizing(collectionId, totalBytes, mergedTracks.size)
+            }
         }
-        val api = backend.apiClient(session.baseUrl, session.accessToken)
-        val userId = session.userId.toUUID()
-        val collectionUuid = collectionId.toUUID()
-
-        val items = when (collection.type) {
-            CollectionType.PLAYLIST -> fetchAllItems { start ->
-                api.playlistsApi.getPlaylistItems(
-                    playlistId = collectionUuid,
-                    userId = userId,
-                    fields = listOf(ItemFields.MEDIA_SOURCES),
-                    startIndex = start,
-                    limit = PAGE_SIZE,
-                ).content.items
-            }
-
-            CollectionType.ALBUM -> fetchAllItems { start ->
-                api.itemsApi.getItems(
-                    userId = userId,
-                    parentId = collectionUuid,
-                    includeItemTypes = listOf(BaseItemKind.AUDIO),
-                    recursive = true,
-                    sortBy = listOf(ItemSortBy.INDEX_NUMBER),
-                    sortOrder = listOf(SortOrder.ASCENDING),
-                    fields = listOf(ItemFields.MEDIA_SOURCES),
-                    startIndex = start,
-                    limit = PAGE_SIZE,
-                ).content.items
-            }
-
-            CollectionType.ARTIST -> fetchAllItems { start ->
-                api.itemsApi.getItems(
-                    userId = userId,
-                    artistIds = listOf(collectionUuid),
-                    includeItemTypes = listOf(BaseItemKind.AUDIO),
-                    recursive = true,
-                    sortBy = listOf(ItemSortBy.ALBUM, ItemSortBy.INDEX_NUMBER),
-                    sortOrder = listOf(SortOrder.ASCENDING),
-                    fields = listOf(ItemFields.MEDIA_SOURCES),
-                    startIndex = start,
-                    limit = PAGE_SIZE,
-                ).content.items
-            }
-        }
-
-        val mergedTracks = mergeTracks(items.map { it.toTrackEntity() })
-        collectionTrackDao.replaceContent(
-            collectionId,
-            mergedTracks.mapIndexed { index, track ->
-                CollectionTrackEntity(collectionId = collectionId, trackId = track.id, sortIndex = index)
-            },
-        )
-        collectionDao.updateSizing(
-            collectionId,
-            mergedTracks.sumOf { it.sizeBytes },
-            mergedTracks.size,
-        )
     }
 
     /**
@@ -326,7 +346,8 @@ class LibraryRepository @Inject constructor(
                 errorMessage = existing.errorMessage,
             )
         }
-        trackDao.upsertAll(merged)
+        val changed = merged.filter { it != existingMap[it.id] }
+        if (changed.isNotEmpty()) trackDao.upsertAll(changed)
         return merged
     }
 

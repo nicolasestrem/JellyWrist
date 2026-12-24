@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.jellywrist.data.db.CollectionType
 import com.example.jellywrist.data.db.TrackState
 import com.example.jellywrist.data.repo.AuthRepository
 import com.example.jellywrist.data.repo.LibraryRepository
@@ -30,7 +31,7 @@ data class TrackRowUi(
     val id: String,
     val title: String,
     val artist: String?,
-    val imageTag: String?,
+    val durationMs: Long,
     val state: TrackState,
     val fullIndex: Int,
 )
@@ -39,6 +40,8 @@ data class TrackRowUi(
 data class CollectionDetailUiState(
     val collectionName: String = "",
     val isLocalRandomMix: Boolean = false,
+    /** Off for an album, where the same artist would repeat under every song. */
+    val showTrackArtists: Boolean = false,
     val heroTrackId: String? = null,
     val heroImageTag: String? = null,
     val pinned: Boolean = false,
@@ -100,7 +103,7 @@ class CollectionDetailViewModel internal constructor(
                 id = track.id,
                 title = track.title,
                 artist = track.artist,
-                imageTag = track.imageTag,
+                durationMs = track.durationMs,
                 state = track.state,
                 fullIndex = index,
             )
@@ -112,6 +115,7 @@ class CollectionDetailViewModel internal constructor(
         CollectionDetailUiState(
             collectionName = collection?.name.orEmpty(),
             isLocalRandomMix = collection?.localOnly == true,
+            showTrackArtists = collection != null && collection.type != CollectionType.ALBUM,
             heroTrackId = heroTrack?.id ?: collection?.id,
             heroImageTag = heroTrack?.imageTag ?: collection?.imageTag,
             pinned = collection?.pinned == true,

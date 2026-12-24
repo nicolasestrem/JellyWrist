@@ -28,6 +28,7 @@ import org.jellyfin.sdk.model.ClientInfo
 import org.jellyfin.sdk.model.api.ServerDiscoveryInfo
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -142,6 +143,37 @@ class LibraryRepositoryTest {
     }
 
     @Test
+    fun `refreshCollections requests the track count and keeps a known one when absent`() = runTest {
+        server.dispatcher = pageDispatcher(itemsJson = "[${playlistJson(collUuid, "Mix", childCount = 42)}]")
+        repo.refreshCollections(CollectionType.PLAYLIST)
+        assertEquals("ChildCount", server.takeRequest().requestUrl?.queryParameter("fields"))
+
+        server.dispatcher = pageDispatcher(itemsJson = """[{"Id":"$collUuid","Type":"Playlist","Name":"Mix"}]""")
+        repo.refreshCollections(CollectionType.PLAYLIST)
+
+        assertEquals(42, collectionDao.rows[collUuid]?.trackCount)
+    }
+
+    @Test
+    fun `a refresh writes only changed collections and never on the caller thread`() = runTest {
+        val writes = mutableListOf<List<String>>()
+        val writerThreads = mutableSetOf<Thread>()
+        collectionDao.onUpsert = { rows ->
+            writes += rows.map { it.name }
+            writerThreads += Thread.currentThread()
+        }
+        val kept = playlistJson(collUuid, "Kept")
+        server.dispatcher = pageDispatcher(itemsJson = "[$kept,${playlistJson(uuidOf(1), "Before")}]")
+        repo.refreshCollections(CollectionType.PLAYLIST)
+        repo.refreshCollections(CollectionType.PLAYLIST)
+        server.dispatcher = pageDispatcher(itemsJson = "[$kept,${playlistJson(uuidOf(1), "After")}]")
+        repo.refreshCollections(CollectionType.PLAYLIST)
+
+        assertEquals(listOf(listOf("Kept", "Before"), listOf("After")), writes)
+        assertFalse("parsing and merging block the UI thread", Thread.currentThread() in writerThreads)
+    }
+
+    @Test
     fun `pagination loops to exhaustion`() = runTest {
         // 2 pages: the first full (PAGE_SIZE=200 items), the second partial.
         val page1 = (1..200).joinToString(",") { i ->
@@ -160,6 +192,10 @@ class LibraryRepositoryTest {
         repo.refreshCollections(CollectionType.PLAYLIST)
 
         assertEquals("the 201 elements from both pages are cached", 201, collectionDao.rows.size)
+        assertTrue(
+            "one lookup must stay under SQLite's parameter limit",
+            collectionDao.lookupSizes.all { it <= 200 } && collectionDao.lookupSizes.sum() == 201,
+        )
     }
 
     @Test

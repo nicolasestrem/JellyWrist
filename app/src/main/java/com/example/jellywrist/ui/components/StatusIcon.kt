@@ -26,7 +26,7 @@ import com.example.jellywrist.data.db.TrackState
  *
  * - [TrackState.READY]: downloaded (tertiary green)
  * - [TrackState.TO_DOWNLOAD]: queued (gray)
- * - [TrackState.DOWNLOADING]: in progress (primary violet — the progress ring
+ * - [TrackState.DOWNLOADING]: in progress (accent — the progress ring
  *   usually overlays it in the active row)
  * - [TrackState.UNSUPPORTED]: unplayable codec (gray, "blocked" icon)
  * - [TrackState.ERROR]: failed (`error` red)

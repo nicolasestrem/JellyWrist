@@ -30,10 +30,21 @@ Instrumented tests (`./gradlew connectedDebugAndroidTest`) require a watch or a 
 Release APKs and Play App Bundles (`.aab`) are only signed when a local, never-committed
 `keystore.properties` signing configuration is provided.
 
+### Measuring speed on a watch
+
+Debug builds run uncompiled and are much slower than what users get. `./gradlew installSpeed` installs
+the release build under its own application ID (`com.leophir.jellywrist.speed`), beside the everyday app
+and without touching its data. It needs its own sign-in. Start it once, then compile it:
+
+```bash
+adb shell cmd package compile -m speed-profile -f com.leophir.jellywrist.speed   # as after a Play install
+adb shell cmd package compile -m speed -f com.leophir.jellywrist.speed           # everything compiled
+```
+
 ### Continuous integration
 
 Android CI first runs the public-hygiene scan, then `lintDebug`,
-`assembleDebug testDebugUnitTest`, and `assembleRelease bundleRelease` on pull requests and pushes to `main`.
+`assembleDebug testDebugUnitTest`, `assembleRelease bundleRelease`, and `assembleSpeed` on pull requests and pushes to `main`.
 Only pushes to `main` upload the watch debug and release APKs, retained for seven days. Pull
 requests build and verify the same variants without uploading APKs.
 
