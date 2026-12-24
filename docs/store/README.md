@@ -28,7 +28,8 @@ screenshots do not match it. The listing must mention Wear OS and the tile.
 
 ### Data safety
 
-Proposed answer: **No** to "Does your app collect or share any of the required user data types?".
+Answer: **No** to "Does your app collect or share any of the required user data types?" (owner's choice,
+2026-12-24).
 
 - The developer receives nothing: no analytics, crash reports, ads or developer-run server.
 - The watch talks only to the Jellyfin server its user enters. The Jellyfin SDK sends that server the
@@ -37,7 +38,7 @@ Proposed answer: **No** to "Does your app collect or share any of the required u
   SDK sends it to someone else's server. It exempts uploads to the user's own cloud storage, which is the
   closest case to a personal server. Jellyfin's own Android app and Finamp both declare no data
   collected and none shared (checked 2026-12-24).
-- The stricter answer, also the fallback if Google objects: declare **User IDs** and **Device or other
+- If Google objects, give the stricter answer: declare **User IDs** and **Device or other
   IDs**, required, for app functionality only, not shared. Answer **No** to encryption in transit,
   because HTTP servers are supported.
 

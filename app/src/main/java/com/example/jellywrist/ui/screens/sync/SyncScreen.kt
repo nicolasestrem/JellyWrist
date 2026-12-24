@@ -20,6 +20,8 @@ import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -139,7 +141,11 @@ fun SyncScreen(
                 key = { it.id },
                 contentType = { "active_track" },
             ) { track ->
-                val progress = if (track.percent >= 0f) (track.percent / 100f).coerceIn(0f, 1f) else 0f
+                // Read through a State: the indicator keeps its first lambda, and a plain value
+                // captured there would never change.
+                val progress by rememberUpdatedState(
+                    if (track.percent >= 0f) (track.percent / 100f).coerceIn(0f, 1f) else 0f,
+                )
                 val progressLabel = if (track.percent >= 0f) {
                     "${track.percent.toInt()}%"
                 } else {
