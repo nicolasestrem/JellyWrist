@@ -19,11 +19,16 @@ import com.example.jellywrist.ui.error.UiError
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -168,6 +173,7 @@ class RandomMixViewModelTest {
             val synced = awaitMatching { it.hasActiveMix && !it.isSyncingMix }
             assertEquals(5, synced.activeTrackCount)
             assertEquals(1, server.requestCount)
+            syncControl.awaitSyncNowCount(1)
             assertEquals(listOf(true to true), syncControl.syncNowCalls)
 
             cancelAndIgnoreRemainingEvents()
@@ -214,6 +220,7 @@ class RandomMixViewModelTest {
             vm.syncMix()
             val retried = awaitMatching { it.error == null && it.hasActiveMix && !it.isSyncingMix }
             assertEquals(3, retried.activeTrackCount)
+            syncControl.awaitSyncNowCount(1)
             assertEquals(listOf(false to false), syncControl.syncNowCalls)
 
             cancelAndIgnoreRemainingEvents()
@@ -282,11 +289,22 @@ class RandomMixViewModelTest {
     }
 
     private class RecordingSyncControl : SyncControl {
-        val syncNowCalls = mutableListOf<Pair<Boolean, Boolean>>()
+        private val _syncNowCalls = MutableStateFlow<List<Pair<Boolean, Boolean>>>(emptyList())
+        val syncNowCalls: List<Pair<Boolean, Boolean>> get() = _syncNowCalls.value
         var automaticOneShotCalls = 0
 
         override suspend fun syncNow(allowMetered: Boolean, allowLowBattery: Boolean) {
-            syncNowCalls.add(allowMetered to allowLowBattery)
+            _syncNowCalls.update { it + (allowMetered to allowLowBattery) }
+        }
+
+        /** The mix is shown as done just before the sync is requested, on another thread. */
+        suspend fun awaitSyncNowCount(count: Int) {
+            val reached = withContext(Dispatchers.Default) {
+                withTimeoutOrNull(5_000) { _syncNowCalls.first { it.size >= count } }
+            }
+            if (reached == null) {
+                throw AssertionError("Timed out waiting for $count syncNow calls (actual: $syncNowCalls)")
+            }
         }
 
         override suspend fun scheduleAutomaticOneShot() {
