@@ -7,7 +7,7 @@ Everything the Play Console asks for JellyWrist (`com.leophir.jellywrist`), read
 | Name, short and full description | [`listing/en-US`](listing/en-US), [`listing/fr-FR`](listing/fr-FR) (30, 80 and 4,000 characters at most) |
 | Icon, 512 × 512 | [`jellywrist-icon-512.png`](../brand/jellywrist-icon-512.png) |
 | Feature graphic, 1024 × 500 | [`graphics`](graphics), one per language, drawn from `feature-graphic.html` |
-| Wear OS screenshots | **To take on a watch.** Square, at least 384 × 384, app interface only, no frame, mask or added text. Use a server with no private or commercial covers. Include the tile. |
+| Wear OS screenshots | **To take on a watch.** Square, at least 384 × 384, app interface only, no frame, mask or added text. Show only covers we have the right to publish, which excludes the demo server's. Include the tile. |
 | Category, price | Music & Audio, free. A free app can never become paid. |
 | Privacy policy | https://leophir.com/jellywrist/privacy, kept in step with [`PRIVACY.md`](../../PRIVACY.md) |
 
@@ -28,16 +28,18 @@ screenshots do not match it. The listing must mention Wear OS and the tile.
 
 ### Data safety
 
-Answer **No** to "Does your app collect or share any of the required user data types?".
+Proposed answer: **No** to "Does your app collect or share any of the required user data types?".
 
 - The developer receives nothing: no analytics, crash reports, ads or developer-run server.
-- The watch talks only to the Jellyfin server its user enters. That server receives the session token,
-  the watch's name and its `ANDROID_ID`.
-- Google defines "collect" as sending data off the device and says nothing about a server the user
-  chooses and runs. This is a judgement call. Jellyfin's own Android app and Finamp both declare
-  no data collected and none shared (checked 2026-12-24).
-- If Google disagrees, declare **User IDs** and **Device or other IDs**, required, for app functionality
-  only, not shared. Answer **No** to encryption in transit, because HTTP servers are supported.
+- The watch talks only to the Jellyfin server its user enters. The Jellyfin SDK sends that server the
+  session token, the watch's name and its `ANDROID_ID`.
+- **This is a judgement call.** Google counts data as collected once it leaves the device, even when an
+  SDK sends it to someone else's server. It exempts uploads to the user's own cloud storage, which is the
+  closest case to a personal server. Jellyfin's own Android app and Finamp both declare no data
+  collected and none shared (checked 2026-12-24).
+- The stricter answer, also the fallback if Google objects: declare **User IDs** and **Device or other
+  IDs**, required, for app functionality only, not shared. Answer **No** to encryption in transit,
+  because HTTP servers are supported.
 
 ### Foreground services
 
@@ -52,8 +54,9 @@ Each type needs a video link. Film the watch and upload the videos as unlisted.
 
 ## Reviewer access
 
-> **Not tested yet:** whether the demo account can approve a Quick Connect code. Check it on a watch
-> before sending the app for review. If it cannot, a private demo server is needed.
+The demo account can approve a Quick Connect code (checked from a computer on 2026-12-24). Signing in to
+that server from the watch is still to be checked. The server holds five songs and is reset every day, and
+it is not ours: check that it answers before each review.
 
 Paste this under App access, with user name `demo` and no password:
 
@@ -62,12 +65,14 @@ JellyWrist is a client for Jellyfin, a self-hosted media server. It needs a serv
 
 1. On the watch, open JellyWrist and enter this server address: https://demo.jellyfin.org/stable
 2. The watch shows a 6-digit Quick Connect code.
-3. On a computer or phone, open https://demo.jellyfin.org/stable and sign in as "demo" with an empty password.
-4. Open the user menu (top right), choose Quick Connect, enter the code and confirm. The watch signs in by itself.
+3. On a computer or phone, open https://demo.jellyfin.org/stable/web/ in a browser and sign in as "demo" with an empty password.
+4. In the same browser tab, open https://demo.jellyfin.org/stable/web/#/quickconnect, enter the code and confirm. The watch signs in by itself.
 5. On the watch, open the library, choose an album and tap "Keep on watch". Wait for the download to finish.
 6. Connect Bluetooth headphones to the watch, then press play.
 
 Without Bluetooth audio, pressing play opens the system output picker instead of starting the music. This is intended: JellyWrist does not play through the watch speaker.
+
+The demo server is reset every day at 06:00 US Eastern Time. If the watch says that the session has expired, sign out in Settings and start again from step 1.
 
 No purchase or paid feature exists in the app.
 ```
