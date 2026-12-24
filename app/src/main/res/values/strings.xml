@@ -4,6 +4,8 @@
     <!-- Tile -->
     <string name="tile_resume_title">Resume playback</string>
     <string name="tile_no_collection">No synced collection</string>
+    <string name="tile_signed_out">Sign in to your Jellyfin server</string>
+    <string name="tile_sign_in">Sign in</string>
 
     <!-- Onboarding -->
     <string name="onboarding_validating">Checking server…</string>
@@ -16,6 +18,11 @@
     <string name="onboarding_certificate_title">Unrecognised certificate</string>
     <string name="onboarding_certificate_trust">Trust</string>
     <string name="onboarding_certificate_reject">Reject</string>
+    <string name="onboarding_unencrypted_title">Unencrypted connection</string>
+    <string name="onboarding_unencrypted_body">This server did not answer over HTTPS. HTTP is common at home, but others on the network could read your traffic.</string>
+    <string name="onboarding_unencrypted_continue">Use HTTP</string>
+    <string name="onboarding_unencrypted_change">Change address</string>
+    <string name="onboarding_not_encrypted">Not encrypted</string>
     <string name="onboarding_qc_unavailable_title">Quick Connect required</string>
     <string name="onboarding_qc_unavailable_hint">Enable Quick Connect on your server (Dashboard → Quick Connect), then retry.</string>
     <string name="onboarding_retry">Retry</string>
@@ -134,6 +141,7 @@
     <string name="downloads_syncing">Syncing…</string>
     <string name="downloads_queued">Sync queued</string>
     <string name="downloads_paused">Paused — will resume</string>
+    <string name="downloads_ongoing_status">Downloading music</string>
     <string name="downloads_storage_total">of %1$s</string>
     <string name="downloads_metered_warning">No Wi-Fi: syncing will use the metered network (Bluetooth proxy) and will be slow. Continue?</string>
     <string name="downloads_metered_confirm">Continue anyway</string>

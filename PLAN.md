@@ -128,7 +128,7 @@ The user does not "download" files one by one: they **pin collections** (playlis
 
 ### 4.3 Triggering and constraints
 
-- **By default: watch charging + Wi-Fi** (`setRequiresCharging(true)` + `NetworkType.UNMETERED`). Nightly scenario: the watch charges on its dock and the music updates itself.
+- **Optional conditions, off by default (DEC-021): watch charging, Wi-Fi only** (`setRequiresCharging(true)`, `NetworkType.UNMETERED`). Nightly scenario: the watch charges on its dock and the music updates itself.
 - **Manual sync** from the app: allowed off-charger after a battery warning; **explicit** acquisition of the high-bandwidth network via Horologist `network-awareness` — essential because Wear OS favors the phone's Bluetooth proxy (~125 KB/s) and does not turn on Wi-Fi spontaneously.
 - Configurable periodicity (daily by default) + "Sync now" button.
 - **6h FGS limit (Android 15+)**: long downloads can be interrupted by the `dataSync` cap. Mitigation: WorkManager re-arms; the `DownloadManager` resumes via Range where it left off; the UI shows "Sync paused — will resume" rather than "Failed".
@@ -197,7 +197,7 @@ Each task is focused work. TDD when a surface is testable on the JVM (DTOs, Repo
 4. **Library browsing (TDD)** — `getItems` / playlist contents; Room `Collection`/`Track` cache; Library screen (cache→network→cache flow).
 5. **Room cache + offline browse** — cache-first repository; browsing works with Wi-Fi off.
 6. **Media3 download** — `DownloadManager` (cache root, parallel=1), `MediaDownloadService` (FGS `dataSync`), `DownloadRequest` against `/Items/{id}/File` with `customCacheKey=serverId`; manual check: one track downloads with a notification.
-7. **WorkManager + constraints** — `UNMETERED`+charging by default; user-initiated expedited; manual sync override; verify via `dumpsys jobscheduler`.
+7. **WorkManager + constraints** — `UNMETERED` and charging as opt-in settings (DEC-021); user-initiated expedited; manual sync override; verify via `dumpsys jobscheduler`.
 8. **Storage budget + artist batching (TDD)** — estimate bytes, check `StatFs`, soft/hard cap refusal + partial queue; `ArtistBatch` resolves albums, enqueues up to the cap, remainder in `PENDING_BUDGET`. Pure function `BudgetPlanner.plan(...)` unit-tested.
 9. **Playback** — ExoPlayer+MediaSessionService (Horologist), local URI from Room, Player screen, offline playback, speaker-prevention verified.
 10. **Cover art + metadata** — Coil against `/Images/Primary?fillWidth=200`, disk cache for offline use.

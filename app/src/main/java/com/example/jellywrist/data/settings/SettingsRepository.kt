@@ -38,17 +38,21 @@ data class SyncSettings(
          */
         const val DEFAULT_QUOTA_BYTES = 6L * 1024 * 1024 * 1024
 
-        /** Daily by default: the watch charges at night, the music updates on its own. */
+        /** Daily by default: the music updates on its own. */
         const val DEFAULT_PERIODICITY_HOURS = 24
 
         const val DEFAULT_RANDOM_MIX_COUNT = 100
         const val MIN_RANDOM_MIX_COUNT = 1
         const val MAX_RANDOM_MIX_COUNT = 200
 
+        /** Both conditions are opt-in: automatic syncs run whenever they are due (DEC-021). */
+        const val DEFAULT_REQUIRES_CHARGING = false
+        const val DEFAULT_UNMETERED_ONLY = false
+
         val DEFAULT = SyncSettings(
             quotaBytes = DEFAULT_QUOTA_BYTES,
-            requiresCharging = true,
-            unmeteredOnly = true,
+            requiresCharging = DEFAULT_REQUIRES_CHARGING,
+            unmeteredOnly = DEFAULT_UNMETERED_ONLY,
             periodicityHours = DEFAULT_PERIODICITY_HOURS,
             pinnedCertificateSha256 = null,
             randomMixCount = DEFAULT_RANDOM_MIX_COUNT,
@@ -92,8 +96,8 @@ class DataStoreSettingsRepository @Inject constructor(
     override val settings: Flow<SyncSettings> = context.settingsDataStore.data.map { prefs ->
         SyncSettings(
             quotaBytes = prefs[KEY_QUOTA_BYTES] ?: SyncSettings.DEFAULT_QUOTA_BYTES,
-            requiresCharging = prefs[KEY_REQUIRES_CHARGING] ?: true,
-            unmeteredOnly = prefs[KEY_UNMETERED_ONLY] ?: true,
+            requiresCharging = prefs[KEY_REQUIRES_CHARGING] ?: SyncSettings.DEFAULT_REQUIRES_CHARGING,
+            unmeteredOnly = prefs[KEY_UNMETERED_ONLY] ?: SyncSettings.DEFAULT_UNMETERED_ONLY,
             periodicityHours = prefs[KEY_PERIODICITY_HOURS] ?: SyncSettings.DEFAULT_PERIODICITY_HOURS,
             pinnedCertificateSha256 = prefs[KEY_PINNED_CERT],
             randomMixCount = (prefs[KEY_RANDOM_MIX_COUNT] ?: SyncSettings.DEFAULT_RANDOM_MIX_COUNT)

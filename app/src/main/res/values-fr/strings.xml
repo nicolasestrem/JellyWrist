@@ -4,6 +4,8 @@
     <!-- Tile -->
     <string name="tile_resume_title">Reprendre la lecture</string>
     <string name="tile_no_collection">Aucune collection synchronisée</string>
+    <string name="tile_signed_out">Connectez-vous à votre serveur Jellyfin</string>
+    <string name="tile_sign_in">Se connecter</string>
 
     <!-- Onboarding -->
     <string name="onboarding_validating">Vérification du serveur…</string>
@@ -15,6 +17,11 @@
     <string name="onboarding_certificate_title">Certificat non reconnu</string>
     <string name="onboarding_certificate_trust">Faire confiance</string>
     <string name="onboarding_certificate_reject">Refuser</string>
+    <string name="onboarding_unencrypted_title">Connexion non chiffrée</string>
+    <string name="onboarding_unencrypted_body">Ce serveur n’a pas répondu en HTTPS. Le HTTP est courant à la maison, mais d’autres personnes sur le réseau pourraient lire vos échanges.</string>
+    <string name="onboarding_unencrypted_continue">Utiliser HTTP</string>
+    <string name="onboarding_unencrypted_change">Modifier l’adresse</string>
+    <string name="onboarding_not_encrypted">Non chiffré</string>
     <string name="onboarding_qc_unavailable_title">Quick Connect requis</string>
     <string name="onboarding_qc_unavailable_hint">Activez Quick Connect sur votre serveur (Tableau de bord → Quick Connect), puis réessayez.</string>
     <string name="onboarding_retry">Réessayer</string>
@@ -141,6 +148,7 @@
     <string name="downloads_syncing">Synchronisation…</string>
     <string name="downloads_queued">Synchronisation en attente</string>
     <string name="downloads_paused">En pause — reprendra</string>
+    <string name="downloads_ongoing_status">Téléchargement de musique</string>
     <string name="downloads_storage_total">sur %1$s</string>
     <string name="downloads_metered_warning">Pas de Wi-Fi : la synchronisation passera par le réseau facturé (proxy Bluetooth) et sera lente. Continuer ?</string>
     <string name="downloads_metered_confirm">Continuer quand même</string>

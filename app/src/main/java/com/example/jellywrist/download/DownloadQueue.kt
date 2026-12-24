@@ -11,7 +11,9 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 
 /**
  * The Media3/Android side of the download queue.
@@ -43,7 +45,7 @@ interface DownloadQueue {
      * Brings the download service to the foreground so queued work actually progresses.
      *
      * Throws `IllegalStateException` when Android forbids a foreground-service start from the
-     * current process state — the caller must treat that as a reportable condition, not as a
+     * current process state, or when [ForegroundStartGate] knows it would crash — the caller must treat that as a reportable condition, not as a
      * failure of the enqueue.
      */
     suspend fun startForegroundService()
@@ -66,8 +68,8 @@ interface DownloadQueue {
  * true)` is an unguarded `startForegroundService()`. Called from the sync worker, Android 12+
  * answers with `ForegroundServiceStartNotAllowedException`. Media3 itself catches that
  * exception in `DownloadManagerHelper.restartService()` and merely logs it, precisely because
- * the download survives in the index and its `Scheduler` — here [JellyDownloadService]'s
- * `WorkManagerScheduler` — brings the service back once requirements are met.
+ * the download survives in the index. Nothing restarts the service by itself afterwards: Media3
+ * ignores the service's `Scheduler` from Android 12 on (GAP-014).
  *
  * **Thread confinement.** `DownloadManager`'s class documentation states that an instance
  * "must be accessed only from the thread that created it", exposed as
@@ -77,7 +79,7 @@ interface DownloadQueue {
  * call does not fail — it races, and a read answers with whatever list was last published to
  * that thread. Our callers are the sync worker and the application scope, WorkManager and
  * `Dispatchers.Default` threads the manager never saw, so every manager call here hops onto
- * its looper first via [onApplicationLooper]. That silence is why this went unnoticed: the
+ * its looper first via [onApplicationLooper] (its `downloadIndex` may be read from any thread). That silence is why this went unnoticed: the
  * pending-download count was read from the wrong thread and its answer was simply trusted.
  */
 @Singleton
@@ -85,6 +87,7 @@ class Media3DownloadQueue @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val downloadManager: DownloadManager,
     private val enqueuer: DownloadEnqueuer,
+    private val startGate: ForegroundStartGate,
 ) : DownloadQueue {
 
     private val applicationHandler: Handler by lazy { Handler(downloadManager.applicationLooper) }
@@ -99,6 +102,7 @@ class Media3DownloadQueue @Inject constructor(
     }
 
     override suspend fun startForegroundService() {
+        check(startGate.allowsStart()) { "app not on screen since this process started" }
         // A plain Context call: no manager state is touched, so no looper hop is needed.
         DownloadService.startForeground(context, JellyDownloadService::class.java)
     }
@@ -107,8 +111,18 @@ class Media3DownloadQueue @Inject constructor(
 
     override suspend fun resume() = onApplicationLooper { downloadManager.resumeDownloads() }
 
-    override suspend fun hasPendingDownloads(): Boolean = onApplicationLooper {
-        downloadManager.currentDownloads.any { it.state != Download.STATE_COMPLETED }
+    /**
+     * Reads the persistent index, not `currentDownloads`: that list stays empty until the
+     * manager has loaded the index, so on a cold start it would hide the work to resume.
+     */
+    override suspend fun hasPendingDownloads(): Boolean = withContext(Dispatchers.IO) {
+        downloadManager.downloadIndex.getDownloads(
+            Download.STATE_QUEUED,
+            Download.STATE_STOPPED,
+            Download.STATE_DOWNLOADING,
+            Download.STATE_REMOVING,
+            Download.STATE_RESTARTING,
+        ).use { it.count > 0 }
     }
 
     /**

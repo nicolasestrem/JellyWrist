@@ -3,14 +3,17 @@ package com.example.jellywrist
 import android.app.Application
 import android.os.StrictMode
 import androidx.hilt.work.HiltWorkerFactory
+import androidx.wear.tiles.TileService
 import androidx.work.Configuration
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import com.example.jellywrist.network.NetworkAwareness
 import com.example.jellywrist.sync.SyncScheduler
+import com.example.jellywrist.tile.JellyTile
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Provider
@@ -22,7 +25,7 @@ import javax.inject.Provider
  *   The default initializer is removed from the manifest: leaving it would create an
  *   instance with the standard factory before Hilt's factory is available.
  * - Starts network observation (pause/resume of downloads, PLAN.md §8 task 12).
- * - Arms periodic sync per settings (charging + Wi-Fi by default, REQ-007) — idempotent:
+ * - Arms periodic sync per settings (REQ-007, DEC-021) — idempotent:
  *   `ExistingPeriodicWorkPolicy.UPDATE`.
  * - Overrides the Coil image loader from `di/CoilModule` (shared OkHttp client: TLS policy
  *   DEC-006 + Jellyfin headers): implementing [SingletonImageLoader.Factory] is the only
@@ -76,6 +79,15 @@ class JellyWristApp : Application(), Configuration.Provider, SingletonImageLoade
         // First: warm the session cache on IO so the first Keystore/EncryptedSharedPreferences
         // read (MasterKey + Tink + file I/O) never lands on the main thread.
         appScope.launch { authRepository.get().warmUp() }
+        appScope.launch {
+            // Swap the tile between "sign in" and "resume" as soon as the session changes,
+            // instead of at its next hourly refresh. Skips the state found at startup.
+            val auth = authRepository.get()
+            auth.warmUp()
+            auth.hasSessionFlow.drop(1).collect {
+                TileService.getUpdater(this@JellyWristApp).requestUpdate(JellyTile::class.java)
+            }
+        }
         networkAwareness.start()
         appScope.launch {
             // Hydrate TLS pinning before any dependent traffic, then follow settings.

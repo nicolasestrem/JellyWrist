@@ -266,7 +266,7 @@
 - Requirements/components affected: REQ-006, REQ-007, REQ-008, REQ-009, REQ-011; `:app` UI, `LibraryRepository`, `SettingsRepository`, `CollectionTrackDao`, `SyncEngine`, `KeepOnWatchCoordinator`, `SyncScheduler`, `NetworkAwareness`, `CoilModule`, `JellyPlaybackService`, `JellyDownloadService`, `JellyTile`, `MainActivity`.
 - Compatibility or migration impact: No Room schema change (`JellyDatabase` stays at version 2); no `:core` wire protocol break; no change to `applicationId` or persistence identifiers (`DEC-016`).
 - Supersedes: `DEC-011`'s screen design and `DEC-014` (unapproved proposal). Preserves `DEC-011`'s Aurora design tokens, `DEC-012`/`DEC-016` identity, and `DEC-013` `:mobile` compatibility.
-- Superseded by: —
+- Superseded by: — (`NowPlayingPill` height amended from `44.dp` to `48.dp` by DEC-020)
 - Evidence/links: `ui/nav/JellyNav.kt`, `ui/screens/hub/`, `ui/screens/browse/`, `ui/screens/random/`, `ui/screens/library/CollectionDetail*`, `ui/screens/sync/`, `ui/screens/settings/`, `ui/screens/player/PlayerScreen.kt`, `ui/error/ErrorMapper.kt`, `ui/components/WatchScaffold.kt`, `ui/components/NowPlayingPill.kt`, `di/CoilModule.kt`, `data/db/Daos.kt`, `data/repo/LibraryRepository.kt`, `sync/SyncEngine.kt`, `sync/KeepOnWatchCoordinator.kt`, `gradle/libs.versions.toml`.
 
 ## DEC-018 — Retire `:mobile` phone companion & Wearable Data Layer; fold `:core` into `:app`
@@ -302,3 +302,37 @@
 - Supersedes: `DEC-016`'s `applicationId = "com.example.jellywrist"` clause (and `0.0.1` version string).
 - Superseded by: —
 - Evidence/links: Owner approval `"go with com.leophir.jellywrist"` (2026-12-18); `app/build.gradle.kts`, `CertificateFetcher.kt`, `THIRD_PARTY_LICENSES.md`, `PRIVACY.md`.
+
+## DEC-020 — No silent protocol switch, and Wear OS quality fixes before the first upload
+- Date: 2026-12-22
+- Status: **LOCKED** (the protocol rule); `[FLEXIBLE]` for screen wording and layout
+- Owner/approver: nicolasestrem
+- Context: A review against Google's Wear OS app quality guidelines before the first Play upload found that an address typed without a protocol fell back from HTTPS to HTTP without telling the user, downloads published no Ongoing Activity (WO-V4), `NowPlayingPill` was 44 dp tall (WO-V2 asks for 48 dp), and the tile did not prompt signed-out users (WO-V9). Most Jellyfin servers are reached over plain HTTP on a home network, so HTTP must keep working.
+- Decision:
+  1. **Never force HTTPS and never switch protocol silently.** Probing order is unchanged (`UrlNormalizer.candidates`). When the user typed no protocol and only plain HTTP answered, sign-in waits on an approval screen showing the full address (`OnboardingUiState.UnencryptedPrompt`). An address typed with `http://` is respected without that extra step. The Quick Connect screen always shows the address in use, with a "Not encrypted" line over HTTP.
+  2. The shared `OkHttpClient` no longer follows redirects between HTTP and HTTPS (`followSslRedirects(false)`), which was a second way to change protocol unseen.
+  3. Downloads publish an `OngoingActivity` (`androidx.wear:wear-ongoing`) while tracks are transferring, opening the sync screen; none while paused for unmet conditions or only deleting files.
+  4. Playback publishes none itself: Wear OS creates it from the Media3 media notification and `sessionActivity`, both already in place (DEC-017).
+  5. `NowPlayingPill` is 48 dp tall. The tile shows a sign-in prompt without a session and refreshes on sign-in and sign-out.
+- Rationale: The owner's rule of 2026-12-21, plus the guidelines above. The approval costs one tap, once per server setup.
+- Alternatives considered: HTTPS only (rejected by the owner: most users run HTTP on their LAN); a warning without approval (rejected: the user could miss it before the session token is sent); a custom playback Ongoing Activity (rejected: Google documents that Wear OS creates it automatically for Media3 apps).
+- Consequences/trade-offs: `wear-ongoing` returns to the version catalog; it had been removed in 1.0.0 as an unused entry, not by a decision against it. An `http://` address whose server redirects to HTTPS now fails validation instead of connecting through the redirect.
+- Requirements/components affected: REQ-003, REQ-005, REQ-009; `ServerRepository`, `UrlNormalizer`, `NetworkModule`, onboarding, `DownloadOngoingActivity`, `JellyDownloadService`, `JellyTile`, `JellyWristApp`, `NowPlayingPill`, `PRIVACY.md`.
+- Compatibility or migration impact: None. Existing sessions keep their stored address.
+- Supersedes: `DEC-017`'s `44.dp` pill height.
+- Superseded by: —
+- Evidence/links: https://developer.android.com/docs/quality-guidelines/wear-app-quality ; https://developer.android.com/training/wearables/notifications/ongoing-activity
+
+## DEC-021 — Charging and Wi-Fi conditions are off by default
+- Date: 2026-12-22
+- Status: **LOCKED**
+- Owner/approver: nicolasestrem
+- Context: Automatic syncs required the charger and Wi-Fi unless the user turned both settings off.
+- Decision: "Only while charging" and "Wi-Fi only" stay available in Settings and are off by default. Automatic syncs only need a network connection.
+- Rationale: Owner request (2026-12-22).
+- Consequences/trade-offs: Automatic syncs can now use the battery, the phone's slow Bluetooth connection, or mobile data on an LTE watch. Manual syncs still ask before using a low battery or a metered network.
+- Requirements/components affected: REQ-007; `SyncSettings`, `NetworkAwareness`, `DownloadQueueController`, `SyncScheduler` constraints.
+- Compatibility or migration impact: A value the user has saved is kept. An install where a setting was never touched takes the new default.
+- Supersedes: the default constraints of REQ-007.
+- Superseded by: —
+- Evidence/links: Owner request "remove charge and wifi on by default" (2026-12-22).

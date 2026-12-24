@@ -7,6 +7,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- **Approval before unencrypted HTTP (`DEC-020`)**: when no protocol is typed and the server only
+  answers over HTTP, sign-in waits for the user's approval on a screen showing the full address.
+  The Quick Connect screen shows the address in use and marks plain HTTP as not encrypted. HTTP
+  stays fully supported, and an address typed with `http://` skips the extra step.
+- **Ongoing Activity for downloads (`WO-V4`, `DEC-020`)**: a watch face icon leads back to the sync
+  screen while tracks are downloading (`androidx.wear:wear-ongoing`).
+- **Sign-in prompt on the tile (`WO-V9`, `DEC-020`)**: shown without a session and refreshed on
+  sign-in and sign-out.
 - **Open-source & Play Store compliance (`THIRD_PARTY_LICENSES.md`, `PRIVACY.md`, `SettingsLicensesScreen`)**:
   added complete third-party attribution and license texts (including verbatim GNU LGPL-3.0 + GPL-3.0
   for `org.jellyfin.sdk`, Apache-2.0, and MIT), an in-app **Settings → Open-source licenses** screen
@@ -32,6 +40,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   consent-before-mutation.
 
 ### Changed
+- **Sync conditions are opt-in (`DEC-021`)**: "Only while charging" and "Wi-Fi only" are off by default.
+  Choices already saved are kept. Turning "Only while charging" off resumes paused downloads at once,
+  and the download service no longer starts when nothing is left to download.
 - **Play Store package identity & release hardening (`DEC-019`)**: updated `applicationId` to
   `com.leophir.jellywrist` (`versionName = "1.0.0"`, preserving source namespace
   `com.example.jellywrist`), disabled Android Auto Backup / device-transfer extraction
@@ -72,6 +83,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the draw clamp and the persisted-preference clamp cannot drift.
 
 ### Fixed
+- **Crash after a watch restart**: the download service is no longer started while Android is
+  delivering `BOOT_COMPLETED`, which Android 15+ answers with a fatal exception for `dataSync`
+  services (`ForegroundStartGate`). Pending downloads resume when the app is opened, including on a
+  cold start, where they could be missed before the download index had loaded.
+- **Downloads stopping on the charger**: a watch reporting "not charging" for a few seconds no longer
+  pauses the queue. Leaving the charger pauses it after 30 seconds.
+- **Sync status**: the sync screen and the hub say "syncing" instead of "waiting" while tracks are
+  downloading. The sync screen no longer says "waiting" because of albums that were opened but not
+  kept on the watch, and such albums no longer keep a finished manual sync marked as running, which
+  let later downloads ignore the charging and Wi-Fi settings.
+- **Tile language**: the tile is redrawn when the watch language changes, not up to an hour later.
+- **Hub and library labels**: the hub no longer shows "no music" for a moment while its data loads, and
+  a collection whose track count is unknown no longer reads "0 tracks".
+- **No protocol change through redirects (`DEC-020`)**: the shared HTTP client no longer follows
+  redirects between HTTP and HTTPS. This covers sign-in, cover art and downloads: a server whose
+  `http://` address redirects to HTTPS must be entered with `https://`.
+- **Touch target (`WO-V2`)**: `NowPlayingPill` is 48 dp tall instead of 44 dp.
+- **Duplicate disk read on the sync screen**: `SyncViewModel` read free space twice when opened, which
+  also made its unit test fail intermittently.
+- **`PRIVACY.md` accuracy**: Quick Connect is described as the only sign-in, the device details sent
+  to the user's own server and the limits of signing out are stated, and the effective date is corrected.
 - **Post-onboarding deep links in `singleTask` activity (`MainActivity`, `JellyNav`, `AuthRepository`)**:
   `AuthRepository` now exposes a live `hasSessionFlow` updated on bootstrap, Quick Connect sign-in,
   and sign-out; `MainActivity` passes both `initialHasSession` (keeping `SwipeDismissableNavHost`'s

@@ -53,6 +53,7 @@ All versions listed below reflect the runtime dependency declarations in `gradle
   - `androidx.hilt:hilt-navigation-compose` (1.4.0), `androidx.hilt:hilt-work` (1.4.0)
   - `androidx.compose:compose-bom` (2026.06.01), `androidx.compose.material:material-icons-core`, `material-icons-extended`, `androidx.compose.ui:ui-tooling-preview`
   - `androidx.wear.compose:compose-material3`, `compose-foundation`, `compose-navigation` (1.6.2)
+  - `androidx.wear:wear-ongoing` (1.1.1)
   - `androidx.wear.tiles:tiles` (1.6.2)
   - `androidx.wear.protolayout:protolayout`, `protolayout-material3` (1.4.2)
   - `androidx.room:room-runtime`, `room-ktx` (2.8.5)

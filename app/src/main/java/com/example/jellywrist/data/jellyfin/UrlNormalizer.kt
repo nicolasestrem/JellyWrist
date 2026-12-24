@@ -29,16 +29,18 @@ object UrlNormalizer {
     /** Default HTTP(S) port of a self-hosted Jellyfin server. */
     private const val JELLYFIN_PORT = 8096
 
+    /** Whether the user typed a protocol, as opposed to leaving the choice to probing. */
+    fun hasExplicitScheme(raw: String): Boolean = raw.replace(" ", "").contains("://")
+
     /**
-     * Candidates to probe, in order of preference (HTTPS first — cleartext traffic is
-     * forbidden in release builds, see network_security_config).
+     * Candidates to probe, in order of preference (HTTPS first; plain HTTP is supported but
+     * needs the user's approval when it was not typed, DEC-020).
      */
     fun candidates(raw: String): List<String> {
         val trimmed = raw.trim().replace(" ", "")
         if (trimmed.isEmpty()) return emptyList()
 
-        val explicitScheme = trimmed.contains("://")
-        if (explicitScheme) {
+        if (hasExplicitScheme(trimmed)) {
             val lowered = lowercaseScheme(trimmed)
             if (!lowered.startsWith("http://") && !lowered.startsWith("https://")) return emptyList()
             return listOfNotNull(rebuild(lowered))

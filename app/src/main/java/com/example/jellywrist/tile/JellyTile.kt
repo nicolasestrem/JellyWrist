@@ -2,6 +2,7 @@ package com.example.jellywrist.tile
 
 import androidx.wear.protolayout.ActionBuilders
 import androidx.wear.protolayout.ColorBuilders.argb
+import androidx.wear.protolayout.DimensionBuilders.dp
 import androidx.wear.protolayout.DimensionBuilders.expand
 import androidx.wear.protolayout.LayoutElementBuilders
 import androidx.wear.protolayout.ModifiersBuilders
@@ -13,6 +14,7 @@ import androidx.wear.tiles.TileService
 import com.example.jellywrist.R
 import com.example.jellywrist.data.db.CollectionDao
 import com.example.jellywrist.data.db.CollectionEntity
+import com.example.jellywrist.data.repo.AuthRepository
 import com.example.jellywrist.playback.QueueStore
 import com.example.jellywrist.ui.MainActivity
 import com.example.jellywrist.ui.nav.JellyRoutes
@@ -28,17 +30,27 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+/** What the tile shows. */
+internal sealed interface TileContent {
+    /** No session: the only useful action is signing in (quality guideline WO-V9, DEC-020). */
+    data object SignIn : TileContent
+
+    data class Resume(val subtitle: String) : TileContent
+}
+
 /**
  * "Resume playback" tile (PLAN.md §6 — Wear OS extras).
  *
  * Shows the active playback collection (from [QueueStore.load]) or falls back to the most
- * recently synced pinned collection in Room, localizing the random-mix label.
+ * recently synced pinned collection in Room, localizing the random-mix label. Without a
+ * session it prompts to sign in; `JellyWristApp` refreshes it on sign-in and sign-out.
  */
 @AndroidEntryPoint
 class JellyTile : TileService() {
 
     @Inject lateinit var collectionDao: CollectionDao
     @Inject lateinit var queueStore: QueueStore
+    @Inject lateinit var authRepository: AuthRepository
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -56,12 +68,13 @@ class JellyTile : TileService() {
                     randomMixLabel = getString(R.string.random_mix_title),
                     emptyLabel = getString(R.string.tile_no_collection),
                 )
-                future.set(buildTile(subtitle))
+                val signedIn = authRepository.awaitSession() != null
+                future.set(buildTile(resolveTileContent(signedIn, subtitle)))
             } catch (e: CancellationException) {
                 future.cancel(false)
                 throw e
             } catch (_: Exception) {
-                future.set(buildTile(getString(R.string.tile_no_collection)))
+                future.set(buildTile(TileContent.Resume(getString(R.string.tile_no_collection))))
             }
         }
         return future
@@ -79,9 +92,14 @@ class JellyTile : TileService() {
         super.onDestroy()
     }
 
-    private fun buildTile(subtitle: String): TileBuilders.Tile {
+    private fun buildTile(content: TileContent): TileBuilders.Tile {
         val layout = LayoutElementBuilders.Layout.Builder()
-            .setRoot(tileLayout(subtitle))
+            .setRoot(
+                when (content) {
+                    TileContent.SignIn -> signInLayout()
+                    is TileContent.Resume -> resumeLayout(content.subtitle)
+                },
+            )
             .build()
         return TileBuilders.Tile.Builder()
             .setResourcesVersion(RESOURCES_VERSION)
@@ -97,57 +115,83 @@ class JellyTile : TileService() {
     }
 
     /** Centered column: title + collection label, clickable to open the player screen. */
-    private fun tileLayout(subtitle: String): LayoutElementBuilders.LayoutElement {
-        val openApp = ModifiersBuilders.Clickable.Builder()
-            .setId(CLICK_ID)
-            .setOnClick(
-                ActionBuilders.LaunchAction.Builder()
-                    .setAndroidActivity(
-                        ActionBuilders.AndroidActivity.Builder()
-                            .setPackageName(packageName)
-                            .setClassName(MAIN_ACTIVITY_CLASS)
-                            .addKeyToExtraMapping(
-                                MainActivity.EXTRA_DESTINATION,
-                                ActionBuilders.AndroidStringExtra.Builder()
-                                    .setValue(JellyRoutes.PLAYER)
-                                    .build(),
-                            )
-                            .build(),
-                    )
-                    .build(),
-            )
+    private fun resumeLayout(subtitle: String): LayoutElementBuilders.LayoutElement =
+        tileLayout(
+            openAppClickable(JellyRoutes.PLAYER),
+            text(getString(R.string.tile_resume_title), COLOR_TITLE),
+            text(subtitle, COLOR_SUBTITLE),
+        )
+
+    /** Centered column: message + button. The whole tile opens the app, which starts at sign-in. */
+    private fun signInLayout(): LayoutElementBuilders.LayoutElement =
+        tileLayout(
+            openAppClickable(destination = null),
+            text(getString(R.string.tile_signed_out), COLOR_TITLE),
+            LayoutElementBuilders.Spacer.Builder().setHeight(dp(12f)).build(),
+            LayoutElementBuilders.Box.Builder()
+                .setWidth(dp(SIGN_IN_BUTTON_WIDTH_DP))
+                .setHeight(dp(SIGN_IN_BUTTON_HEIGHT_DP))
+                .setModifiers(
+                    ModifiersBuilders.Modifiers.Builder()
+                        .setBackground(
+                            ModifiersBuilders.Background.Builder()
+                                .setColor(argb(COLOR_BUTTON))
+                                .setCorner(
+                                    ModifiersBuilders.Corner.Builder()
+                                        .setRadius(dp(SIGN_IN_BUTTON_HEIGHT_DP / 2))
+                                        .build(),
+                                )
+                                .build(),
+                        )
+                        .build(),
+                )
+                .addContent(text(getString(R.string.tile_sign_in), COLOR_TITLE))
+                .build(),
+        )
+
+    private fun text(value: String, color: Int): LayoutElementBuilders.LayoutElement =
+        LayoutElementBuilders.Text.Builder()
+            .setText(value)
+            .setMaxLines(2)
+            .setFontStyle(LayoutElementBuilders.FontStyle.Builder().setColor(argb(color)).build())
             .build()
 
-        return LayoutElementBuilders.Box.Builder()
+    /** Opens the app, on [destination] when given. */
+    private fun openAppClickable(destination: String?): ModifiersBuilders.Clickable {
+        val activity = ActionBuilders.AndroidActivity.Builder()
+            .setPackageName(packageName)
+            .setClassName(MAIN_ACTIVITY_CLASS)
+        if (destination != null) {
+            activity.addKeyToExtraMapping(
+                MainActivity.EXTRA_DESTINATION,
+                ActionBuilders.AndroidStringExtra.Builder().setValue(destination).build(),
+            )
+        }
+        return ModifiersBuilders.Clickable.Builder()
+            .setId(CLICK_ID)
+            .setOnClick(ActionBuilders.LaunchAction.Builder().setAndroidActivity(activity.build()).build())
+            .build()
+    }
+
+    private fun tileLayout(
+        clickable: ModifiersBuilders.Clickable,
+        vararg content: LayoutElementBuilders.LayoutElement,
+    ): LayoutElementBuilders.LayoutElement =
+        LayoutElementBuilders.Box.Builder()
             .setWidth(expand())
             .setHeight(expand())
-            .setModifiers(ModifiersBuilders.Modifiers.Builder().setClickable(openApp).build())
+            .setModifiers(
+                ModifiersBuilders.Modifiers.Builder()
+                    .setClickable(clickable)
+                    .setPadding(ModifiersBuilders.Padding.Builder().setAll(dp(TILE_PADDING_DP)).build())
+                    .build(),
+            )
             .addContent(
                 LayoutElementBuilders.Column.Builder()
-                    .addContent(
-                        LayoutElementBuilders.Text.Builder()
-                            .setText(getString(R.string.tile_resume_title))
-                            .setFontStyle(
-                                LayoutElementBuilders.FontStyle.Builder()
-                                    .setColor(argb(COLOR_TITLE))
-                                    .build(),
-                            )
-                            .build(),
-                    )
-                    .addContent(
-                        LayoutElementBuilders.Text.Builder()
-                            .setText(subtitle)
-                            .setFontStyle(
-                                LayoutElementBuilders.FontStyle.Builder()
-                                    .setColor(argb(COLOR_SUBTITLE))
-                                    .build(),
-                            )
-                            .build(),
-                    )
+                    .apply { content.forEach { addContent(it) } }
                     .build(),
             )
             .build()
-    }
 
     companion object {
         const val RESOURCES_VERSION = "1"
@@ -156,6 +200,16 @@ class JellyTile : TileService() {
         const val FRESHNESS_MS = 60L * 60L * 1000L
         const val COLOR_TITLE = 0xFFFFFFFF.toInt()
         const val COLOR_SUBTITLE = 0xFFB0B0C0.toInt()
+
+        /** Aurora violet, darkened so the white label keeps a 4.5:1 contrast. */
+        const val COLOR_BUTTON = 0xFF7C3AED.toInt()
+        const val TILE_PADDING_DP = 16f
+        const val SIGN_IN_BUTTON_WIDTH_DP = 120f
+        const val SIGN_IN_BUTTON_HEIGHT_DP = 48f
+
+        /** Signed-out always wins: a leftover queue or collection must not hide the prompt. */
+        internal fun resolveTileContent(signedIn: Boolean, subtitle: String): TileContent =
+            if (signedIn) TileContent.Resume(subtitle) else TileContent.SignIn
 
         /**
          * Pure subtitle resolver for [JellyTile]: prefers the persisted playback collection

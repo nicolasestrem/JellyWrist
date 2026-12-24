@@ -166,16 +166,18 @@ fun BrowseScreen(
                     item.name
                 }
                 val subtitle = item.status?.toLocalizedText() ?: run {
-                    val countText = pluralStringResource(
-                        R.plurals.library_track_count,
-                        item.trackCount,
-                        item.trackCount,
-                    )
-                    if (item.estimatedBytes > 0L) {
-                        "${formatBytes(item.estimatedBytes)} · $countText"
+                    // The server does not always give a count: 0 means unknown until it is opened.
+                    val countText = if (item.trackCount > 0) {
+                        pluralStringResource(
+                            R.plurals.library_track_count,
+                            item.trackCount,
+                            item.trackCount,
+                        )
                     } else {
-                        countText
+                        null
                     }
+                    val sizeText = if (item.estimatedBytes > 0L) formatBytes(item.estimatedBytes) else null
+                    listOfNotNull(sizeText, countText).joinToString(" · ").ifEmpty { null }
                 }
 
                 WatchRow(

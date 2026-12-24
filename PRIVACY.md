@@ -1,6 +1,6 @@
 # Privacy Policy for JellyWrist
 
-**Effective date:** 2026-04-18  
+**Effective date:** 2026-12-22  
 **Application package:** `com.leophir.jellywrist`  
 **Repository:** https://github.com/nicolasestrem/JellyWrist
 
@@ -28,7 +28,7 @@ To function offline on Wear OS, JellyWrist stores the following data exclusively
   - An optional SHA-256 TLS certificate fingerprint, stored only if you explicitly inspect and approve a self-signed or private-CA certificate on your server.
   - Selected music collections/playlists, synced track catalog metadata, storage quota and sync preferences, sync status logs, and your local playback queue/position.
 - **Authentication credentials (Android Keystore + EncryptedSharedPreferences):**
-  - After you sign in (via username/password or Jellyfin Quick Connect), your password is never stored.
+  - You sign in with Jellyfin Quick Connect: the watch shows a code that you approve in Jellyfin. JellyWrist never asks for, receives, or stores your password.
   - The resulting Jellyfin session access token (alongside user ID and server device ID) is stored exclusively in Android Keystore-backed `EncryptedSharedPreferences` (`jellywrist_auth.xml`). It is never written to plaintext files, the Room database, or application logs.
 - **Offline media cache (app-private storage):**
   - Downloaded audio tracks and album/track cover art are stored inside app-private directories (`filesDir` and internal cache) so they can be played offline without a phone or network connection.
@@ -39,8 +39,9 @@ To function offline on Wear OS, JellyWrist stores the following data exclusively
 
 All network traffic initiated by JellyWrist goes **solely and directly** between your Wear OS watch and the Jellyfin server you configure:
 
-- **Jellyfin API & media downloads:** HTTPS (recommended) or user-configured local LAN HTTP connections to authenticate, browse libraries, sync metadata, and download audio tracks and cover art.
-- **Local LAN server discovery:** When initiated during onboarding, JellyWrist sends a local network UDP broadcast on port `7359` (the standard Jellyfin auto-discovery protocol) to locate Jellyfin servers on your local network.
+- **Jellyfin API & media downloads:** HTTPS or HTTP connections to authenticate, browse libraries, sync metadata, and download audio tracks and cover art. If you enter an address without a protocol and the server only answers over HTTP, JellyWrist asks for your approval before signing in.
+- **HTTP is not encrypted:** over HTTP, your session access token and everything else exchanged with the server can be read by others on the same network. HTTPS is recommended whenever your server is reachable from outside your home.
+- **Device details sent to your server:** like other Jellyfin apps, JellyWrist identifies the watch to your server with the app name and version, the watch's device name, and its Android ID (`ANDROID_ID`). They go to your server only, never to the developer.
 
 Your Jellyfin server operator governs how your server logs or processes requests made using your account.
 
@@ -60,7 +61,8 @@ JellyWrist does **not** request shared/external storage, location, microphone, c
 
 All data remains on your watch under your control:
 
-- **Sign out in-app:** Choosing **Sign out** in JellyWrist Settings immediately wipes the encrypted session token (`jellywrist_auth.xml`), clears approved TLS pins, deletes the local Room catalog, settings, and playback queue, and purges all downloaded audio files and cached cover art from the watch.
+- **Sign out in-app:** Choosing **Sign out** in JellyWrist Settings immediately wipes the encrypted session token (`jellywrist_auth.xml`), clears approved TLS pins, deletes the local Room catalog, settings, and playback queue, and deletes all downloaded audio files from the watch. Some cached cover art may remain until you clear the app's storage or uninstall it.
+- **On your server:** Signing out on the watch does not end the session on your server. The watch stays in Jellyfin's device list until you remove it there.
 - **Uninstalling the app:** Uninstalling JellyWrist from Wear OS permanently deletes the entire app-private sandbox, including all credentials, databases, preferences, and downloaded media.
 
 ## Changes to This Privacy Policy

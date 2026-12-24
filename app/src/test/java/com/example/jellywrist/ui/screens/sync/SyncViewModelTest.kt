@@ -2,17 +2,23 @@ package com.example.jellywrist.ui.screens.sync
 
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
+import com.example.jellywrist.data.db.CollectionEntity
+import com.example.jellywrist.data.db.CollectionTrackEntity
+import com.example.jellywrist.data.db.CollectionType
 import com.example.jellywrist.data.db.TrackEntity
 import com.example.jellywrist.data.db.TrackState
 import com.example.jellywrist.data.settings.SyncSettings
 import com.example.jellywrist.data.storage.DeviceStorage
 import com.example.jellywrist.download.DownloadProgress
+import com.example.jellywrist.support.FakeCollectionDao
+import com.example.jellywrist.support.FakeCollectionTrackDao
 import com.example.jellywrist.support.FakeTrackDao
 import com.example.jellywrist.sync.ConsentPrompt
 import com.example.jellywrist.sync.KeepOnWatchCoordinator
 import com.example.jellywrist.sync.SyncControl
 import com.example.jellywrist.sync.SyncPreconditions
 import com.example.jellywrist.sync.SyncState
+import com.example.jellywrist.ui.screens.hub.HubSyncStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,6 +39,8 @@ class SyncViewModelTest {
     private val mainDispatcher = UnconfinedTestDispatcher()
 
     private lateinit var trackDao: FakeTrackDao
+    private lateinit var collectionDao: FakeCollectionDao
+    private lateinit var collectionTrackDao: FakeCollectionTrackDao
     private lateinit var progressFlow: MutableStateFlow<List<DownloadProgress>>
     private lateinit var deviceStorage: CountingDeviceStorage
     private lateinit var settingsFlow: MutableStateFlow<SyncSettings>
@@ -47,9 +55,14 @@ class SyncViewModelTest {
     fun setUp() {
         Dispatchers.setMain(mainDispatcher)
         trackDao = FakeTrackDao()
+        collectionDao = FakeCollectionDao()
+        collectionTrackDao = FakeCollectionTrackDao(collectionDao, trackDao)
         progressFlow = MutableStateFlow(emptyList())
         deviceStorage = CountingDeviceStorage()
-        settingsFlow = MutableStateFlow(SyncSettings.DEFAULT)
+        settingsFlow = MutableStateFlow(
+            // Both conditions on, so the "waiting for" states can be reached.
+            SyncSettings.DEFAULT.copy(requiresCharging = true, unmeteredOnly = true),
+        )
         syncStateFlow = MutableStateFlow(SyncState.IDLE)
         syncBlockerFlow = MutableStateFlow(null)
         isUnmeteredFlow = MutableStateFlow(true)
@@ -65,6 +78,7 @@ class SyncViewModelTest {
 
     private fun createViewModel() = SyncViewModel(
         trackDao = trackDao,
+        collectionTrackDao = collectionTrackDao,
         progressFlow = progressFlow,
         deviceStorage = deviceStorage,
         settingsFlow = settingsFlow,
@@ -74,6 +88,46 @@ class SyncViewModelTest {
         isChargingFlow = isChargingFlow,
         keepOnWatch = KeepOnWatchCoordinator(syncControl, preconditions),
     )
+
+    /** Stores [tracks] as the content of one collection. */
+    private suspend fun insertCollection(id: String, tracks: List<TrackEntity>, pinned: Boolean) {
+        collectionDao.upsertAll(
+            listOf(CollectionEntity(id = id, type = CollectionType.ALBUM, name = id, pinned = pinned)),
+        )
+        trackDao.upsertAll(tracks)
+        collectionTrackDao.insertAll(
+            tracks.mapIndexed { index, track -> CollectionTrackEntity(id, track.id, index) },
+        )
+    }
+
+    private suspend fun insertPinned(tracks: List<TrackEntity>) = insertCollection("pinned", tracks, pinned = true)
+
+    @Test
+    fun `tracks of an album that was only opened do not count as waiting`() = runTest {
+        insertPinned(
+            listOf(TrackEntity(id = "t1", title = "Kept", sizeBytes = 1000L, state = TrackState.READY)),
+        )
+        // Opening an album stores its tracks as TO_DOWNLOAD, even if it is not kept on the watch.
+        insertCollection(
+            id = "opened",
+            tracks = listOf(TrackEntity(id = "t2", title = "Opened", sizeBytes = 1000L, state = TrackState.TO_DOWNLOAD)),
+            pinned = false,
+        )
+        val vm = createViewModel()
+
+        vm.uiState.test {
+            // usedBytes tells this state from the initial one.
+            val state = awaitMatching { it.usedBytes == 1000L }
+            assertEquals(HubSyncStatus.SYNCED, state.syncStatus)
+            assertEquals(0, state.activeTotalCount)
+
+            collectionDao.setPinned("opened", true)
+            val kept = awaitMatching { it.activeTotalCount == 1 }
+            assertEquals(HubSyncStatus.QUEUED, kept.syncStatus)
+
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
 
     @Test
     fun `queue previews are bounded and READY tracks are omitted`() = runTest {
@@ -94,7 +148,7 @@ class SyncViewModelTest {
         val ready = (1..30).map { i ->
             TrackEntity(id = "r-$i", title = "Ready $i", sizeBytes = 100L, state = TrackState.READY)
         }
-        trackDao.upsertAll(active + waiting + errors + ready)
+        insertPinned(active + waiting + errors + ready)
 
         val vm = createViewModel()
 
@@ -121,7 +175,7 @@ class SyncViewModelTest {
 
     @Test
     fun `deviceStorage availableBytes is not called on download progress ticks`() = runTest {
-        trackDao.upsertAll(
+        insertPinned(
             listOf(
                 TrackEntity(id = "t1", title = "Downloading", sizeBytes = 1000L, state = TrackState.DOWNLOADING),
             ),
@@ -172,6 +226,43 @@ class SyncViewModelTest {
             val afterIdle = awaitMatching { it.availableDiskBytes == 7_500L }
             assertEquals(7_500L, afterIdle.availableDiskBytes)
             assertTrue(deviceStorage.availableBytesCalls > callsBeforeIdle)
+
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a running transfer reads as syncing, not as waiting`() = runTest {
+        insertPinned(
+            listOf(
+                TrackEntity(id = "t1", title = "One", sizeBytes = 1000L, state = TrackState.DOWNLOADING),
+                TrackEntity(id = "t2", title = "Two", sizeBytes = 1000L, state = TrackState.TO_DOWNLOAD),
+            ),
+        )
+        fun progress(state: TrackState) =
+            listOf(DownloadProgress(trackId = "t1", percent = 10f, bytesDownloaded = 100L, state = state))
+        val vm = createViewModel()
+
+        vm.uiState.test {
+            // Nothing is moving: Room alone says DOWNLOADING, as it does for a paused track.
+            awaitMatching { it.activeTotalCount == 2 && it.syncStatus == HubSyncStatus.QUEUED }
+
+            progressFlow.value = progress(TrackState.DOWNLOADING)
+            awaitMatching { it.syncStatus == HubSyncStatus.SYNCING }
+
+            // A manual run off the charger is downloading, not waiting for the charger.
+            isChargingFlow.value = false
+            progressFlow.value = progress(TrackState.TO_DOWNLOAD)
+            awaitMatching { it.syncStatus == HubSyncStatus.WAITING_CHARGER }
+            progressFlow.value = progress(TrackState.DOWNLOADING)
+            awaitMatching { it.syncStatus == HubSyncStatus.SYNCING }
+
+            // The next pass is queued while tracks still download.
+            progressFlow.value = progress(TrackState.TO_DOWNLOAD)
+            syncStateFlow.value = SyncState.QUEUED
+            awaitMatching { it.syncStatus == HubSyncStatus.QUEUED }
+            progressFlow.value = progress(TrackState.DOWNLOADING)
+            awaitMatching { it.syncStatus == HubSyncStatus.SYNCING }
 
             cancelAndIgnoreRemainingEvents()
         }

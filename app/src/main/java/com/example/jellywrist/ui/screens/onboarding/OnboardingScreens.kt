@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.runtime.Composable
@@ -73,6 +74,8 @@ fun OnboardingContent(
     onRetry: () -> Unit,
     onTrustCertificate: () -> Unit,
     onRejectCertificate: () -> Unit,
+    onAcceptUnencrypted: () -> Unit,
+    onRejectUnencrypted: () -> Unit,
 ) {
     when (state) {
         is OnboardingUiState.ServerEntry -> ServerEntryScreen(
@@ -97,6 +100,12 @@ fun OnboardingContent(
             state = state,
             onTrust = onTrustCertificate,
             onReject = onRejectCertificate,
+        )
+
+        is OnboardingUiState.UnencryptedPrompt -> UnencryptedPromptScreen(
+            state = state,
+            onAccept = onAcceptUnencrypted,
+            onReject = onRejectUnencrypted,
         )
 
         is OnboardingUiState.Authenticated -> AuthenticatedScreen(userName = state.userName)
@@ -187,6 +196,7 @@ private fun QuickConnectScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
+        ServerAddress(url = state.serverUrl)
         if (state.expired) {
             AuroraChip(
                 label = stringResource(R.string.onboarding_new_code),
@@ -290,6 +300,74 @@ private fun CertificatePromptScreen(
             label = stringResource(R.string.onboarding_certificate_reject),
             onClick = onReject,
             variant = AuroraChipVariant.Outlined,
+        )
+    }
+}
+
+/**
+ * Approval of a plain HTTP connection the user did not type (DEC-020). HTTP is the normal
+ * case on a home network, so the wording informs without discouraging: one tap continues.
+ */
+@Composable
+private fun UnencryptedPromptScreen(
+    state: OnboardingUiState.UnencryptedPrompt,
+    onAccept: () -> Unit,
+    onReject: () -> Unit,
+) {
+    ScrollableCenteredColumn {
+        Icon(
+            imageVector = Icons.Rounded.LockOpen,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(36.dp),
+        )
+        Text(
+            text = stringResource(R.string.onboarding_unencrypted_title),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            text = state.serverUrl,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            text = stringResource(R.string.onboarding_unencrypted_body),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        AuroraChip(
+            label = stringResource(R.string.onboarding_unencrypted_continue),
+            onClick = onAccept,
+            variant = AuroraChipVariant.Filled,
+        )
+        AuroraChip(
+            label = stringResource(R.string.onboarding_unencrypted_change),
+            onClick = onReject,
+            variant = AuroraChipVariant.Outlined,
+        )
+    }
+}
+
+/** Address in use, protocol included, with a warning line when it is plain HTTP (DEC-020). */
+@Composable
+private fun ServerAddress(url: String) {
+    if (url.isEmpty()) return
+    Text(
+        text = url,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+    )
+    if (url.startsWith("http://")) {
+        Text(
+            text = stringResource(R.string.onboarding_not_encrypted),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+            textAlign = TextAlign.Center,
         )
     }
 }
@@ -444,10 +522,26 @@ private fun ServerEntryPreview() {
 
 @Preview(showBackground = true)
 @Composable
+private fun UnencryptedPromptPreview() {
+    JellyWristTheme {
+        UnencryptedPromptScreen(
+            state = OnboardingUiState.UnencryptedPrompt("192.0.2.10", "http://192.0.2.10:8096"),
+            onAccept = {},
+            onReject = {},
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
 private fun QuickConnectPreview() {
     JellyWristTheme {
         QuickConnectScreen(
-            state = OnboardingUiState.QuickConnect("123456", R.string.onboarding_status_approve_code),
+            state = OnboardingUiState.QuickConnect(
+                code = "123456",
+                status = R.string.onboarding_status_approve_code,
+                serverUrl = "http://192.0.2.10:8096",
+            ),
             onRetry = {},
         )
     }

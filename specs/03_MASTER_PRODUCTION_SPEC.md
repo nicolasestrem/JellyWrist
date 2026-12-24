@@ -52,7 +52,7 @@ When sources conflict, use this order and report the conflict:
 | REQ-004 | No transcoding in v1; unsupported codecs flagged at diff time | [LOCKED] | SyncPlan diff unit tests |
 | REQ-005 | Auth: Quick Connect primary, AuthenticateByName fallback; token only in EncryptedSharedPreferences/Keystore, never in Room or logs | [LOCKED] | Code inspection + unit tests |
 | REQ-006 | Sync engine converges pinned collections bidirectionally (adds AND removals), refcounted purge via CollectionTrack | [LOCKED] | SyncPlan.diff pure-function unit tests |
-| REQ-007 | Default sync constraints: charging + unmetered Wi-Fi; manual sync requires explicit high-bandwidth network acquisition (Horologist) + battery warning | [LOCKED] | WorkManager constraint inspection + instrumented test |
+| REQ-007 | Automatic sync needs a network only; "only while charging" and "Wi-Fi only" are user settings, off by default (`DEC-021`); manual sync requires explicit high-bandwidth network acquisition (Horologist) + battery warning | [LOCKED] | WorkManager constraint inspection + instrumented test |
 | REQ-008 | Storage budget planner keeps usage within a user-visible budget on 8–32 GB shared storage; capacity check precedes enqueue | [FLEXIBLE] | BudgetPlanner.plan unit tests |
 | REQ-009 | Playback fully offline via Media3 ExoPlayer in MediaSessionService (Horologist backend); playback attempt without BT audio output triggers system Output Switcher, never watch speaker by accident | [LOCKED] | Emulator/device verification |
 | REQ-010 | (M5+) Offline playback events queued in Room `PlaybackReport`, replayed to server on next sync | [DEFERRED] | Unit tests when built |
@@ -173,8 +173,8 @@ Jellyfin endpoints consumed by the app [VERIFIED: PLAN.md §3.3]:
 
 [PLANNED per DEC-005, REQ-007]
 
-- **Automatic sync:** `PeriodicWorkRequest` via WorkManager with constraints: `setRequiresCharging(true)` + `NetworkType.UNMETERED`. Configurable periodicity (default daily). Fires during overnight charging — Doze restrictions lifted while charging.
-- **Manual sync:** Explicit user action from Sync/Collection/Random Mix screens via `KeepOnWatchCoordinator`. Low battery and metered network conditions require explicit per-request user confirmation on the watch (`ConsentDialog`) before Room mutations or queue resume (`DEC-017`, `GAP-020`). An authorized pass acquires high-bandwidth network via Horologist `network-awareness` and resumes the Media3 queue, even when Wi-Fi is already active and the watch is not charging. If Wi-Fi cannot be acquired on a metered connection without metered consent, the pass ends cleanly and exposes `SyncBlockers.METERED_CONFIRMATION_REQUIRED`. Automatic sync keeps its charging and unmetered-network constraints.
+- **Automatic sync:** `PeriodicWorkRequest` via WorkManager with `NetworkType.CONNECTED`. The user settings "only while charging" and "Wi-Fi only", off by default (`DEC-021`), add `setRequiresCharging(true)` and `NetworkType.UNMETERED`. Configurable periodicity (default daily). Off the charger, Doze can delay it.
+- **Manual sync:** Explicit user action from Sync/Collection/Random Mix screens via `KeepOnWatchCoordinator`. Low battery and metered network conditions require explicit per-request user confirmation on the watch (`ConsentDialog`) before Room mutations or queue resume (`DEC-017`, `GAP-020`). An authorized pass acquires high-bandwidth network via Horologist `network-awareness` and resumes the Media3 queue, even when Wi-Fi is already active and the watch is not charging. If Wi-Fi cannot be acquired on a metered connection without metered consent, the pass ends cleanly and exposes `SyncBlockers.METERED_CONFIRMATION_REQUIRED`. Automatic sync follows the user's charging and Wi-Fi settings.
 - **FGS `dataSync`:** Foreground service with `dataSync` type for active download operations. Subject to Android 15+ 6-hour cap.
 - **FGS cap mitigation:** When cap expires, WorkManager re-arms the sync cycle. Media3 `DownloadManager` resumes partial downloads via HTTP Range from the byte offset where interruption occurred. UI displays "Sync paused — will resume" rather than failure (DEC-005).
 - **Network changes during sync:** Metered network detected during active sync → pause + notification. Return to unmetered → auto-resume. Manual sync on metered → cap + prompt (Horologist network-awareness, PLAN.md task 12).
@@ -218,7 +218,7 @@ Jellyfin endpoints consumed by the app [VERIFIED: PLAN.md §3.3]:
 - **TLS:** Public certificates validated by default. Self-signed certificates handled via opt-in certificate pinning (per-server, explicit user action). Global TLS bypass is never used (DEC-006).
 - **Token handling:** Access token stored in `EncryptedSharedPreferences` backed by hardware-backed Keystore. Token never persisted in Room, shared preferences (non-encrypted), logs, or files.
 - **Storage:** All downloaded files in app-private `filesDir` — inaccessible to other apps without root.
-- **Network:** All Jellyfin communication over HTTPS where available; HTTP allowed only for local network discovery (UDP 7359 + manual URL entry for LAN servers).
+- **Network:** All Jellyfin communication over HTTPS where available; HTTP allowed only for local network discovery (UDP 7359 + manual URL entry for LAN servers). Plain HTTP the user did not type is used only after their approval, and the address in use is shown with its protocol (DEC-020).
 - **Permissions:** No storage permissions requested. Only `INTERNET`, `WAKE_LOCK`, `FOREGROUND_SERVICE` (types `dataSync` + `mediaPlayback`), `POST_NOTIFICATIONS`.
 - **No analytics/tracking:** No third-party analytics, no telemetry SDKs, no advertising identifiers.
 

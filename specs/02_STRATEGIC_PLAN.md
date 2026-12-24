@@ -132,11 +132,11 @@ Milestones follow PLAN.md §8 "Milestones (high-level phases)". Each is an indep
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Watch Wi-Fi instability / slowness | Interrupted syncs | Range-resumable downloads (DEC-003), default charging+Wi-Fi constraint, explicit network acquisition via Horologist |
+| Watch Wi-Fi instability / slowness | Interrupted syncs | Range-resumable downloads (DEC-003), optional charging and Wi-Fi-only settings (DEC-021), explicit network acquisition via Horologist |
 | Large original files (FLAC) | Storage saturation | Quota + pre-pin size estimate + warnings; artist batching with `PENDING_BUDGET`; transcoding deferred to v2 |
 | **FGS 6h cap (Android 15+)** | Long download interrupted | WorkManager re-arm; DownloadManager resumes via Range; UI shows "paused, will resume" (DEC-005) |
 | Undecodable codecs (ALAC, WMA…) | Silent tracks | Detection at diff time via codec metadata, flagged as unsupported not failed (DEC-004) |
-| Battery drain during sync | Poor experience | WorkManager charging constraint; battery warning on manual sync |
+| Battery drain during sync | Poor experience | Optional charging-only setting (off by default, DEC-021); battery warning on manual sync |
 | Self-signed certificates | Connection failure for self-hosters | Opt-in certificate pinning, never global TLS bypass (DEC-006) |
 | Doze / background restrictions on Wear | Sync never fires | WorkManager + charging (restrictions lifted during charge) |
 

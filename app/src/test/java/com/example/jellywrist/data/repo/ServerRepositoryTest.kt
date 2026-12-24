@@ -14,6 +14,7 @@ import org.jellyfin.sdk.model.DeviceInfo
 import org.jellyfin.sdk.model.api.ServerDiscoveryInfo
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -101,6 +102,36 @@ class ServerRepositoryTest {
 
         assertTrue("expected Valid but was $result", result is ServerValidation.Valid)
         assertEquals("http://$hostPort", (result as ServerValidation.Valid).server.baseUrl)
+    }
+
+    @Test
+    fun `http picked by the app is reported as inferred and unencrypted`() = runBlocking {
+        server.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "application/json")
+                .setBody("""{"ServerName":"S"}"""),
+        )
+
+        val result = repo.validateServer("${server.hostName}:${server.port}") as ServerValidation.Valid
+
+        // No protocol was typed and nothing answered over TLS: the caller must be able to
+        // tell the user before using HTTP (DEC-020).
+        assertTrue(result.protocolInferred)
+        assertFalse(result.server.isEncrypted)
+    }
+
+    @Test
+    fun `http typed by the user is not reported as inferred`() = runBlocking {
+        server.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "application/json")
+                .setBody("""{"ServerName":"S"}"""),
+        )
+
+        val result = repo.validateServer("HTTP://${server.hostName}:${server.port}") as ServerValidation.Valid
+
+        assertFalse(result.protocolInferred)
+        assertFalse(result.server.isEncrypted)
     }
 
     @Test

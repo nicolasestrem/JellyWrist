@@ -11,7 +11,8 @@
   time): the permission is therefore global — a documented, accepted trade-off.
 
   The probe order systematically favors HTTPS: cleartext is used only if
-  no HTTPS candidate responds.
+  no HTTPS candidate responds, and only after the user approves it when they did
+  not type http:// themselves (DEC-020).
 
   TLS verification is NEVER weakened (DEC-006): HTTPS is validated against
   system authorities; opt-in pinning of a self-signed certificate is handled at

@@ -23,6 +23,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -41,6 +42,7 @@ class HubViewModelTest {
     private lateinit var syncBlockerFlow: MutableStateFlow<String?>
     private lateinit var isUnmeteredFlow: MutableStateFlow<Boolean>
     private lateinit var isChargingFlow: MutableStateFlow<Boolean>
+    private lateinit var transferringFlow: MutableStateFlow<Boolean>
 
     @Before
     fun setUp() {
@@ -48,11 +50,15 @@ class HubViewModelTest {
         collectionDao = FakeCollectionDao()
         trackDao = FakeTrackDao()
         collectionTrackDao = FakeCollectionTrackDao(collectionDao, trackDao)
-        settingsFlow = MutableStateFlow(SyncSettings.DEFAULT)
+        settingsFlow = MutableStateFlow(
+            // Both conditions on, so the "waiting for" states can be reached.
+            SyncSettings.DEFAULT.copy(requiresCharging = true, unmeteredOnly = true),
+        )
         syncStateFlow = MutableStateFlow(SyncState.IDLE)
         syncBlockerFlow = MutableStateFlow(null)
         isUnmeteredFlow = MutableStateFlow(true)
         isChargingFlow = MutableStateFlow(true)
+        transferringFlow = MutableStateFlow(false)
     }
 
     @After
@@ -69,6 +75,7 @@ class HubViewModelTest {
         syncBlockerFlow = syncBlockerFlow,
         isUnmeteredFlow = isUnmeteredFlow,
         isChargingFlow = isChargingFlow,
+        transferringFlow = transferringFlow,
         baseUrlProvider = { "https://jellyfin.example.com" },
     )
 
@@ -77,7 +84,9 @@ class HubViewModelTest {
         val vm = createViewModel()
 
         vm.uiState.test {
-            val state = awaitMatching { it.baseUrl == "https://jellyfin.example.com" }
+            assertFalse("nothing is known before the database answers", HubUiState().isLoaded)
+            val state = awaitMatching { it.isLoaded }
+            assertEquals("https://jellyfin.example.com", state.baseUrl)
             assertTrue(state.pinnedCollections.isEmpty())
             assertNull(state.randomMixActiveCount)
             assertEquals(HubSyncStatus.SYNCED, state.syncStatus)
@@ -185,12 +194,21 @@ class HubViewModelTest {
             isChargingFlow.value = true
             trackDao.updateState("t2", TrackState.DOWNLOADING)
             val downloading = awaitMatching {
-                it.pinnedCollections.singleOrNull()?.status is CollectionSyncStatus.Downloading
+                it.pinnedCollections.singleOrNull()?.status is CollectionSyncStatus.Downloading &&
+                    it.syncStatus == HubSyncStatus.QUEUED
             }
             assertEquals(
                 CollectionSyncStatus.Downloading(done = 1, total = 2),
                 downloading.pinnedCollections.single().status,
             )
+            // Queued so far: Room keeps DOWNLOADING on a paused track, so only the live state
+            // means "syncing".
+            transferringFlow.value = true
+            awaitMatching { it.syncStatus == HubSyncStatus.SYNCING }
+            transferringFlow.value = false
+            isUnmeteredFlow.value = false
+            awaitMatching { it.syncStatus == HubSyncStatus.WAITING_WIFI }
+            isUnmeteredFlow.value = true
 
             // Pending budget -> WaitingForSpace.
             trackDao.updateState("t2", TrackState.PENDING_BUDGET)

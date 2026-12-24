@@ -169,6 +169,8 @@ fun JellyNav(
                             onSubmitServer = viewModel::submitServer,
                             onTrustCertificate = viewModel::trustCertificate,
                             onRejectCertificate = viewModel::rejectCertificate,
+                            onAcceptUnencrypted = viewModel::acceptUnencrypted,
+                            onRejectUnencrypted = viewModel::rejectUnencrypted,
                             onRetry = viewModel::retry,
                         )
                     }

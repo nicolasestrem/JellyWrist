@@ -198,7 +198,7 @@ fun HubScreen(
                     transformation = SurfaceTransformation(transformationSpec),
                 )
             }
-        } else {
+        } else if (state.isLoaded) {
             item(key = "hub_get_started", contentType = "get_started_card") {
                 WatchCard(
                     modifier = Modifier.transformedHeight(this, transformationSpec),

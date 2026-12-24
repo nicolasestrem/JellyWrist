@@ -207,6 +207,7 @@ class WatchScreensUiTest {
         var openedSettings = 0
 
         val state = HubUiState(
+            isLoaded = true,
             pinnedCollections = listOf(
                 PinnedCollectionUi(
                     id = "pl-1",
