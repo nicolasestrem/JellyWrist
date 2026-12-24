@@ -84,6 +84,9 @@
   Repeated on 2026-12-24 with the fixes, same kind of build: no main-thread violation left and no
   long freeze, but cold start still 2.3 to 2.4 s, and two scrolling runs too far apart to compare
   (29% of 120 frames janky, then 86% of 49).
+  On 2026-12-24 the `speed` build with the round screens (DEC-022) started cold in about 0.5 s (9 runs,
+  499 to 536 ms, not compiled ahead of time). Scrolling is still to be measured on it, and the
+  "Fully drawn" line did not show in the watch's log.
 - Evidence/sources: `dumpsys gfxinfo` over 7 swipes, `am start -W`, StrictMode logs.
 - Why it matters: `am start -W` stops at the loading spinner, before any library or player code, so
   what is left of the start is process and Compose start-up. How much of it, and of the stutter, comes

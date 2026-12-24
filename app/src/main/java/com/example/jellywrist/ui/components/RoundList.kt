@@ -1,9 +1,13 @@
 package com.example.jellywrist.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -14,6 +18,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -63,7 +69,27 @@ fun RoundList(
             horizontalAlignment = Alignment.CenterHorizontally,
             content = content,
         )
+        ClockShade(state, metrics)
     }
+}
+
+/** Fades rows out below the clock, once the list has moved away from its top. */
+@Composable
+private fun ClockShade(state: LazyListState, metrics: RoundMetrics) {
+    val height = metrics.size(CLOCK_SHADE_HEIGHT)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(height)
+            .graphicsLayer {
+                alpha = if (state.firstVisibleItemIndex > 0) {
+                    1f
+                } else {
+                    (state.firstVisibleItemScrollOffset / size.height).coerceIn(0f, 1f)
+                }
+            }
+            .background(CLOCK_SHADE),
+    )
 }
 
 /** Where the row [key] is drawn on the curve of a screen [screenDiameter] pixels wide. */
@@ -122,5 +148,7 @@ fun RoundMessage(
     }
 }
 
+private val CLOCK_SHADE = Brush.verticalGradient(0.6f to Color.Black, 1f to Color.Transparent)
+private const val CLOCK_SHADE_HEIGHT = 84
 private const val END_PADDING = 172
 private const val MESSAGE_WIDTH = 340

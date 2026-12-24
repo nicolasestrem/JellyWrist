@@ -23,7 +23,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,6 +59,7 @@ import com.example.jellywrist.ui.components.rememberRoundMetrics
 import com.example.jellywrist.ui.components.rowOnCurve
 import com.example.jellywrist.ui.error.UiAction
 import com.example.jellywrist.ui.error.labelRes
+import kotlinx.coroutines.launch
 
 /**
  * Library (DEC-022): playlists, albums and artists as round covers resting against the left curve
@@ -75,10 +76,17 @@ fun BrowseScreen(
 ) {
     val metrics = rememberRoundMetrics()
     val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    // Another category starts at its top. Done on the tap, not when the screen appears: coming back
+    // from a collection must keep the position.
+    val selectCategory: (BrowseCategory) -> Unit = { category ->
+        if (category != state.selectedCategory) scope.launch { listState.scrollToItem(0) }
+        onCategoryChange(category)
+    }
 
     RoundList(state = listState, metrics = metrics, topPadding = LIST_TOP) {
         item(key = "browse_categories", contentType = "categories") {
-            CategoryButtons(selected = state.selectedCategory, metrics = metrics, onSelect = onCategoryChange)
+            CategoryButtons(selected = state.selectedCategory, metrics = metrics, onSelect = selectCategory)
         }
 
         if (state.isLoading && state.items.isEmpty()) {
@@ -134,11 +142,6 @@ fun BrowseScreen(
                 )
             }
         }
-    }
-
-    LaunchedEffect(state.selectedCategory) {
-        // Another category starts at its top, not where the previous one was left.
-        if (listState.firstVisibleItemIndex > 0) listState.scrollToItem(0)
     }
 }
 

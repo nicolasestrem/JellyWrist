@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -302,6 +303,32 @@ class WatchScreensUiTest {
 
         composeRule.onNodeWithText("Evening Commute").performClick()
         assertEquals(listOf("pl-1"), clickedCollections)
+    }
+
+    @Test
+    fun browseScreen_keepsItsPositionWhenComingBack() {
+        val items = (1..20).map { i ->
+            CollectionItemUi("pl-$i", "Playlist $i", false, null, 0L, i, pinned = false)
+        }
+        val restoration = StateRestorationTester(composeRule)
+        restoration.setContent {
+            JellyWristTheme {
+                AppScaffold {
+                    BrowseScreen(
+                        state = BrowseUiState(items = items),
+                        onCategoryChange = {},
+                        onRefresh = {},
+                        onShowMore = {},
+                        onCollectionClick = {},
+                        onOpenSettings = {},
+                    )
+                }
+            }
+        }
+
+        scrollToText("Playlist 8")
+        restoration.emulateSavedInstanceStateRestore()
+        composeRule.onNodeWithText("Playlist 8").assertIsDisplayed()
     }
 
     @Test
