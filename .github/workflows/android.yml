@@ -60,6 +60,9 @@ jobs:
       - name: Build release APK and Play App Bundle (R8, unsigned on CI)
         run: ./gradlew assembleRelease bundleRelease
 
+      - name: Check the bundle against Google Play's native library rules
+        run: ./scripts/check-release-bundle.sh
+
       - name: Build speed-test APK (release build with its own application ID)
         run: ./gradlew assembleSpeed
 

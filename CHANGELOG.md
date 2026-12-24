@@ -7,6 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- **Google Play listing (`docs/store`)**: store texts in English and French, feature graphics, answers for
+  the Play Console forms, reviewer steps and release steps. The 512 px icon is now a 32-bit PNG.
+- **Release bundle check (`scripts/check-release-bundle.sh`)**: CI fails if a native library lacks its
+  64-bit version or 16 KB page support, which Google Play requires.
 - **Speed-test build**: `./gradlew installSpeed` installs the release build under its own application ID
   (`com.leophir.jellywrist.speed`) and its own server device ID, so real speed can be measured on a
   watch without touching the everyday app, its music or its sign-in. The hub now reports when it is

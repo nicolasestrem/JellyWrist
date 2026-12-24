@@ -1,0 +1,39 @@
+JellyWrist garde la musique de votre propre serveur Jellyfin sur votre montre Wear OS. Connectez vos écouteurs Bluetooth et écoutez partout, sans téléphone et sans réseau.
+
+CE QU'IL VOUS FAUT
+• Un serveur Jellyfin avec Quick Connect activé
+• Une montre sous Wear OS 5 ou plus récent
+• Des écouteurs ou une enceinte Bluetooth
+
+COMMENT ÇA MARCHE
+1. Saisissez l'adresse de votre serveur sur la montre.
+2. Approuvez dans Jellyfin le code affiché sur la montre. Vous ne tapez jamais de mot de passe sur la montre.
+3. Choisissez les playlists, albums et artistes à garder sur la montre.
+4. Lancez la lecture une fois la musique téléchargée. Aucune connexion nécessaire.
+
+SUR VOTRE MONTRE
+• Des écrans pensés pour les montres rondes, avec défilement et volume à la couronne
+• Les fichiers d'origine de votre serveur, sans conversion
+• Mix aléatoire : une nouvelle sélection de 50 à 200 titres de votre bibliothèque
+• Lecture aléatoire, répétition d'un titre ou de toute la liste
+• Une tuile « Reprendre la lecture » pour retrouver votre musique d'un geste
+• En français et en anglais
+
+DES TÉLÉCHARGEMENTS MAÎTRISÉS
+• Les playlists, albums et artistes gardés sont vérifiés chaque jour par défaut et suivent les changements de votre serveur
+• Vous fixez l'espace que la musique peut occuper
+• En option : télécharger seulement en Wi-Fi, ou seulement pendant la charge
+
+VOTRE VIE PRIVÉE RESPECTÉE
+• Ni publicité, ni mesure d'audience, ni compte chez nous
+• La montre ne communique qu'avec le serveur que vous choisissez
+• Fonctionne avec un serveur sur votre réseau local, en HTTPS ou en HTTP. Si la connexion n'est pas chiffrée, l'application vous le signale.
+• Code source ouvert sous licence MIT
+
+BON À SAVOIR
+• JellyWrist lit uniquement la musique téléchargée. Il n'y a pas de streaming.
+• Le son passe par le Bluetooth, pas par le haut-parleur de la montre.
+• Wear OS peut mettre les téléchargements en pause en arrière-plan. Ouvrez JellyWrist pour les reprendre.
+• Les formats que votre montre ne sait pas lire sont signalés « Non lisible ».
+
+JellyWrist est un projet indépendant. Il n'est ni affilié au projet Jellyfin, ni approuvé par lui.

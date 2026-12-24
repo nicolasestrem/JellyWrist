@@ -1,0 +1,34 @@
+<!doctype html>
+<!-- Source of the 1024 x 500 Play feature graphics. Open with ?lang=fr for French, screenshot at 1x. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>JellyWrist feature graphic</title>
+<style>
+  html, body { margin: 0; background: #030208; }
+  .stage { position: relative; width: 1024px; height: 500px; overflow: hidden; background: #030208; }
+  /* The artwork's own field is pure black; "lighten" lets the brand black show through it. */
+  .art { position: absolute; width: 800px; height: 800px; left: 340px; top: -157px; mix-blend-mode: lighten; }
+  .copy { position: absolute; left: 76px; top: 0; height: 500px; width: 420px;
+          display: flex; flex-direction: column; justify-content: center;
+          font-family: "Inter Display", "Inter", sans-serif; color: #fff; }
+  h1 { margin: 0; font-size: 76px; font-weight: 700; letter-spacing: -0.025em; line-height: 1; }
+  p { margin: 22px 0 0; font-size: 31px; font-weight: 500; line-height: 1.3; color: #cfc6ea; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <img class="art" src="../../brand/jellywrist-orbit-pulse-key-visual.png" alt="">
+  <div class="copy">
+    <h1>JellyWrist</h1>
+    <p id="tagline">Your Jellyfin music,<br>offline on your wrist.</p>
+  </div>
+</div>
+<script>
+  if (new URLSearchParams(location.search).get("lang") === "fr") {
+    document.documentElement.lang = "fr";
+    document.getElementById("tagline").innerHTML = "Votre musique Jellyfin,<br>hors ligne, au poignet.";
+  }
+</script>
+</body>
+</html>

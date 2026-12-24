@@ -18,6 +18,7 @@ The selected symbol unifies three product cues: the circular transfer loop repre
 | `jellywrist-icon-512.png` | Store listing and profile avatar |
 | `favicon-32.png` / `favicon-48.png` | Web favicons |
 | `jellywrist-social-card.png` | 1200 × 630 social preview |
+| [`../store/graphics`](../store/graphics) | 1024 × 500 Google Play feature graphics |
 
 ## Colour and use
 
@@ -31,4 +32,4 @@ Use the generated Orbit Pulse image directly for full-colour marks. The Android 
 
 ## Upgrade compatibility
 
-The public product, source namespace, and Android `applicationId` are JellyWrist (`com.example.jellywrist`). Persistence and scheduling identifiers use the `jellywrist` prefix. 0.0.1 is the first public identity, so there is no pre-public package to preserve (DEC-016).
+The published Android `applicationId` is `com.leophir.jellywrist` (DEC-019); the Kotlin source namespace stays `com.example.jellywrist` (DEC-016). Persistence and scheduling identifiers use the `jellywrist` prefix.
