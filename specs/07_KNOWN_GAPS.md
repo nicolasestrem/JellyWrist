@@ -117,10 +117,11 @@
 - Evidence/sources: pre-cutover `adb run-as com.example.jellywatch` listings of `shared_prefs`,
   `databases` and `files/media_downloads`, 2026-09-03.
 - Work blocked: The on-device acceptance run.
-- Resolution needed: the owner signs in on the test watch via Quick Connect, then the
-  pin → download → offline-playback sequence is run and its logcat captured.
+- Resolution: On a physical watch, Quick Connect sign-in, pinning, download and offline playback
+  over Bluetooth passed on a 1.0.0 debug build (2026-12-22). Sign-in, a playlist download and the
+  player worked again on the `speed` build, which is the release build (2026-12-24).
 - Owner: nicolasestrem
-- Status: OPEN — needs owner action (sign in on the test watch).
+- Status: RESOLVED 2026-12-24.
 
 ### GAP-017 — A watch lost its session with no recorded cause
 - Type: correctness/observability defect
@@ -177,12 +178,15 @@
   signed-in end-to-end playback/download path (see GAP-015), and a visual/crown inspection of
   the redesigned screens (crown volume, `NowPlayingPill`, empty state).
 - Evidence/sources: Instrumented-test run (17/17) and cold start on a physical device, API 36
-  [VERIFIED]; the remaining items were not exercised.
-- Work blocked: Nothing; the acceptance run itself.
-- Resolution needed: One signed-in device pass covering deep links, playback/download, and a
-  visual/crown checklist.
+  [VERIFIED]. Signed-in passes of 2026-12-23 and 2026-12-24 covered playback and download, opening
+  the player from the watch face icon, the now-playing pill, the empty state, crown scrolling, crown
+  volume and the signed-out tile. At the largest system font size, nothing overlapped on Home, Library,
+  a playlist, Settings and Sync (2026-12-24).
+- Work blocked: Nothing.
+- Resolution needed: Open the app from the signed-in tile and from the download notification, and
+  check the player and the random mix at the largest system font size.
 - Owner: nicolasestrem
-- Status: OPEN — needs a signed-in device pass.
+- Status: OPEN — small remainder of the device pass.
 
 ## Deferred items
 

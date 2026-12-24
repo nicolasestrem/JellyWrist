@@ -4,7 +4,8 @@ set -euo pipefail
 repo_root="$(git rev-parse --show-toplevel)"
 cd "$repo_root"
 
-allowed_url_hosts_regex='^(code\.claude\.com|developer\.android\.com|docs\.gradle\.org|github\.com|jellyfin\.example\.com|keepachangelog\.com|localhost|schemas\.android\.com|www\.apache\.org|www\.gnu\.org)$'
+# demo.jellyfin.org is the Jellyfin project's public demo, leophir.com hosts the published privacy policy.
+allowed_url_hosts_regex='^(code\.claude\.com|demo\.jellyfin\.org|developer\.android\.com|docs\.gradle\.org|github\.com|jellyfin\.example\.com|keepachangelog\.com|leophir\.com|localhost|schemas\.android\.com|support\.google\.com|www\.apache\.org|www\.gnu\.org)$'
 credential_regex='BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|AIza[0-9A-Za-z_-]{35}|AKIA[0-9A-Z]{16}'
 private_infrastructure_regex='(^|[^0-9.])(192\.168\.[0-9]{1,3}\.[0-9]{1,3}|10\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}|172\.(1[6-9]|2[0-9]|3[0-1])\.[0-9]{1,3}\.[0-9]{1,3}|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.[0-9]{1,3}\.[0-9]{1,3})([^0-9.]|$)|[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.ts\.net|C:[/\\]Users[/\\]|/Users/[A-Za-z0-9._-]+/|/home/[A-Za-z0-9._-]+/'
 errors=0

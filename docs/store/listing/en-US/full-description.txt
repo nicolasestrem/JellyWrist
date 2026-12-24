@@ -1,0 +1,39 @@
+JellyWrist keeps the music from your own Jellyfin server on your Wear OS watch. Connect your Bluetooth headphones and listen anywhere, with no phone and no network.
+
+WHAT YOU NEED
+• A Jellyfin server with Quick Connect enabled
+• A watch with Wear OS 5 or later
+• Bluetooth headphones or a Bluetooth speaker
+
+HOW IT WORKS
+1. Enter your server's address on the watch.
+2. Approve the code shown on the watch in Jellyfin. You never type a password on the watch.
+3. Choose the playlists, albums and artists to keep on the watch.
+4. Press play once they are downloaded. No connection needed.
+
+ON YOUR WATCH
+• Screens made for round watches, with crown scrolling and crown volume
+• Original files from your server, with no conversion
+• Random mix: a fresh selection of 50 to 200 tracks from your library
+• Shuffle, repeat one track or the whole list
+• "Resume playback" tile to get back to your music in one tap
+• English and French
+
+DOWNLOADS UNDER CONTROL
+• Playlists, albums and artists you keep are checked every day by default and follow the changes on your server
+• You set how much storage the music can use
+• Optional: download only on Wi-Fi, or only while charging
+
+PRIVATE BY DESIGN
+• No ads, no analytics, no account with us
+• The watch talks only to the server you choose
+• Works with a server on your home network, over HTTPS or HTTP. If the connection is not encrypted, the app tells you.
+• Open source under the MIT License
+
+GOOD TO KNOW
+• JellyWrist plays downloaded music only. It does not stream.
+• Music plays through Bluetooth audio, not through the watch speaker.
+• Wear OS can pause downloads in the background. Open JellyWrist to resume them.
+• Formats your watch cannot play are marked "Not playable".
+
+JellyWrist is an independent project. It is not affiliated with or endorsed by the Jellyfin project.

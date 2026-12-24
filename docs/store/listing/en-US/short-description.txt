@@ -1,0 +1,1 @@
+Keep music from your Jellyfin server on your watch. No phone needed.

@@ -28,7 +28,8 @@ local file `local.properties` containing `sdk.dir=<path-to-the-SDK>`, then run:
 
 Instrumented tests (`./gradlew connectedDebugAndroidTest`) require a watch or a Wear OS emulator.
 Release APKs and Play App Bundles (`.aab`) are only signed when a local, never-committed
-`keystore.properties` signing configuration is provided.
+`keystore.properties` signing configuration is provided. The Google Play listing, form answers and
+release steps are in [docs/store](docs/store/README.md).
 
 ### Measuring speed on a watch
 
@@ -44,7 +45,9 @@ adb shell cmd package compile -m speed -f com.leophir.jellywrist.speed          
 ### Continuous integration
 
 Android CI first runs the public-hygiene scan, then `lintDebug`,
-`assembleDebug testDebugUnitTest`, `assembleRelease bundleRelease`, and `assembleSpeed` on pull requests and pushes to `main`.
+`assembleDebug testDebugUnitTest`, `assembleRelease bundleRelease`, `assembleSpeed`, and
+`scripts/check-release-bundle.sh` (64-bit and 16 KB page support of native libraries) on pull requests
+and pushes to `main`.
 Only pushes to `main` upload the watch debug and release APKs, retained for seven days. Pull
 requests build and verify the same variants without uploading APKs.
 
