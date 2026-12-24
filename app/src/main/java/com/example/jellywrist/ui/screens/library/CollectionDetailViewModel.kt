@@ -13,6 +13,7 @@ import com.example.jellywrist.sync.KeepOnWatchCoordinator
 import com.example.jellywrist.ui.error.ErrorMapper
 import com.example.jellywrist.ui.error.UiError
 import com.example.jellywrist.ui.nav.JellyRoutes
+import com.example.jellywrist.util.SyncTrace
 import com.google.android.horologist.networks.status.NetworkRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -108,7 +109,8 @@ class CollectionDetailViewModel internal constructor(
                 fullIndex = index,
             )
         }
-        val heroTrack = tracks.firstOrNull { it.imageTag != null } ?: tracks.firstOrNull()
+        // The ID and the tag must come from the same item, or the server has no image to send.
+        val heroTrack = tracks.firstOrNull { it.imageTag != null }
         val computedBytes = collection?.estimatedBytes?.takeIf { it > 0L }
             ?: tracks.sumOf { it.sizeBytes }
 
@@ -170,6 +172,7 @@ class CollectionDetailViewModel internal constructor(
                 onSuccess = { _error.value = null },
                 onFailure = { throwable ->
                     if (throwable is CancellationException) throw throwable
+                    SyncTrace.w("server request failed", throwable)
                     _error.value = ErrorMapper.map(throwable, isNetworkConnected())
                 },
             )

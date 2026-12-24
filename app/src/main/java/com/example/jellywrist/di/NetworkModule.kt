@@ -34,7 +34,8 @@ object NetworkModule {
         val trustManager = PinningTrustManager.create { pinRegistry.pins }
         return OkHttpClient.Builder()
             // A watch's Wi-Fi takes several seconds to come up: a short connection
-            // timeout would fail syncs that would have succeeded.
+            // timeout would fail syncs that would have succeeded. Downloads and artwork only:
+            // the SDK puts its own limits on its calls (SDK_HTTP_OPTIONS).
             .connectTimeout(30.seconds.toJavaDuration())
             .readTimeout(60.seconds.toJavaDuration())
             // A redirect must not swap the protocol the user saw and accepted, in either

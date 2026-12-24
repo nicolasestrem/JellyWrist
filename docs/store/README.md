@@ -7,7 +7,7 @@ Everything the Play Console asks for JellyWrist (`com.leophir.jellywrist`), read
 | Name, short and full description | [`listing/en-US`](listing/en-US), [`listing/fr-FR`](listing/fr-FR) (30, 80 and 4,000 characters at most) |
 | Icon, 512 × 512 | [`jellywrist-icon-512.png`](../brand/jellywrist-icon-512.png) |
 | Feature graphic, 1024 × 500 | [`graphics`](graphics), one per language, drawn from `feature-graphic.html` |
-| Wear OS screenshots | **To take on a watch.** Square, at least 384 × 384, app interface only, no frame, mask or added text. Show only covers we have the right to publish, which excludes the demo server's. Include the tile. |
+| Wear OS screenshots | [`graphics/screenshots`](graphics/screenshots), six taken on a watch in English on 2026-12-24, with a made-up music library. When retaking one: square, at least 384 × 384, PNG without transparency (a watch capture has an alpha channel, remove it), app interface only, no frame, mask or added text. Show only covers we have the right to publish, which excludes the demo server's. |
 | Category, price | Music & Audio, free. A free app can never become paid. |
 | Privacy policy | https://leophir.com/jellywrist/privacy, kept in step with [`PRIVACY.md`](../../PRIVACY.md) |
 

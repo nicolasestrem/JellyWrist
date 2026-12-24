@@ -36,6 +36,24 @@ object JellyfinUrls {
     }
 
     /**
+     * Full-screen cover of a track, for Home, the player and the system media controls, or `null`
+     * when the server cannot have one.
+     *
+     * Jellyfin gives a track no image of its own when only its album has a cover, so an album is
+     * enough to ask. [imageTag] is the track's: without it the URL carries no tag, and an album
+     * without a cover answers 404, which leaves the plain background.
+     */
+    fun trackCover(baseUrl: String, trackId: String, albumId: String?, imageTag: String?): String? {
+        if (imageTag == null && albumId == null) return null
+        return primaryImage(
+            baseUrl = baseUrl,
+            itemId = albumId ?: trackId,
+            tag = imageTag,
+            fillWidth = FULL_SCREEN_COVER_WIDTH,
+        )
+    }
+
+    /**
      * Jellyfin authentication header.
      *
      * The `MediaBrowser` scheme is the canonical form accepted by all supported versions;

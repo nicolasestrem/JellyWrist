@@ -12,6 +12,7 @@ import com.example.jellywrist.sync.ConsentPrompt
 import com.example.jellywrist.sync.KeepOnWatchCoordinator
 import com.example.jellywrist.ui.error.ErrorMapper
 import com.example.jellywrist.ui.error.UiError
+import com.example.jellywrist.util.SyncTrace
 import com.google.android.horologist.networks.status.NetworkRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -186,6 +187,7 @@ class RandomMixViewModel internal constructor(
                 },
                 onFailure = { throwable ->
                     if (throwable is CancellationException) throw throwable
+                    SyncTrace.w("server request failed", throwable)
                     _error.value = ErrorMapper.map(throwable, isNetworkConnected())
                     false
                 },

@@ -31,14 +31,22 @@ object SyncTrace {
     }
 
     /**
-     * Renders a failure as its class name and nothing else.
+     * Renders a failure as its class name and those of its causes, and nothing else.
      *
      * Passing the throwable to `Log` would print its message and stack trace, and a
      * connection failure's message routinely carries the host name, IP address or full URL of
      * the user's server — private infrastructure this repository is not allowed to record
-     * (AGENTS.md, REQ-005). The class alone still identifies the failure mode, which is what
-     * these traces are for.
+     * (AGENTS.md, REQ-005). The classes alone still identify the failure mode, which is what
+     * these traces are for: the SDK wraps every timeout in one class, and only the cause tells
+     * them apart.
      */
     private fun Throwable?.describe(): String =
-        if (this == null) "" else ": ${this.javaClass.name}"
+        if (this == null) {
+            ""
+        } else {
+            ": " + generateSequence(this) { it.cause }.take(MAX_CAUSES).joinToString(" <- ") { it.javaClass.name }
+        }
+
+    /** Bounded: a cause chain may loop. */
+    private const val MAX_CAUSES = 5
 }

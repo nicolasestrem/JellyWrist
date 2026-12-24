@@ -181,10 +181,12 @@
   [VERIFIED]. Signed-in passes of 2026-12-23 and 2026-12-24 covered playback and download, opening
   the player from the watch face icon, the now-playing pill, the empty state, crown scrolling, crown
   volume and the signed-out tile. At the largest system font size, nothing overlapped on Home, Library,
-  a playlist, Settings and Sync (2026-12-24).
+  an album, a playlist, the player, the random mix, Settings and Sync (2026-12-24). In the random mix,
+  the round edge partly hides the "200" choice at that size until the list is scrolled. The sign-in
+  screens were not checked at that size.
 - Work blocked: Nothing.
 - Resolution needed: Open the app from the signed-in tile and from the download notification, and
-  check the player and the random mix at the largest system font size.
+  check the sign-in screens at the largest system font size.
 - Owner: nicolasestrem
 - Status: OPEN — small remainder of the device pass.
 

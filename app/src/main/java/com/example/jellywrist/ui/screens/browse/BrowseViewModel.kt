@@ -11,6 +11,7 @@ import com.example.jellywrist.data.repo.AuthRepository
 import com.example.jellywrist.data.repo.LibraryRepository
 import com.example.jellywrist.ui.error.ErrorMapper
 import com.example.jellywrist.ui.error.UiError
+import com.example.jellywrist.util.SyncTrace
 import com.google.android.horologist.networks.status.NetworkRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -169,6 +170,7 @@ class BrowseViewModel internal constructor(
                 },
                 onFailure = { throwable ->
                     if (throwable is CancellationException) throw throwable
+                    SyncTrace.w("server request failed", throwable)
                     if (_selectedCategory.value == category) {
                         _error.value = ErrorMapper.map(throwable, isNetworkConnected())
                     }

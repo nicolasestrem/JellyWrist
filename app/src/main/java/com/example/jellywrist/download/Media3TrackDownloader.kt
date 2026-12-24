@@ -1,5 +1,6 @@
 package com.example.jellywrist.download
 
+import android.os.Handler
 import androidx.media3.datasource.cache.Cache
 import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadManager
@@ -44,8 +45,16 @@ class Media3TrackDownloader @Inject constructor(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    /** Progress visible to the UI, updated by the [DownloadManager] listener. */
+    /** Progress visible to the UI, updated by the [DownloadManager] listener and [progressTicker]. */
     private val _progress = MutableStateFlow<List<DownloadProgress>>(emptyList())
+
+    /** Posts to the manager's application thread, where [updateProgressSnapshot] must run. */
+    private val applicationHandler = Handler(downloadManager.applicationLooper)
+    private val progressTicker = ProgressTicker(
+        schedule = { block -> applicationHandler.postDelayed(block, PROGRESS_INTERVAL_MS) },
+        refresh = ::updateProgressSnapshot,
+    )
+
     override fun observeProgress(): StateFlow<List<DownloadProgress>> = _progress.asStateFlow()
 
     override suspend fun hasOutstandingWork(): Boolean = collectionTrackDao.outstandingCount() > 0
@@ -155,14 +164,14 @@ class Media3TrackDownloader @Inject constructor(
     /**
      * Rebuilds the progress snapshot for the UI from the manager's current state.
      *
-     * Must run on the [DownloadManager]'s application thread — all call sites are its
-     * listener callbacks, which Media3 delivers there. `currentDownloads` is
+     * Must run on the [DownloadManager]'s application thread — the call sites are its
+     * listener callbacks, which Media3 delivers there, and [progressTicker]. `currentDownloads` is
      * thread-confined: it used to be read from a [Dispatchers.IO] coroutine, an
      * unsynchronized cross-thread access to the manager's internal list. Publishing the
      * mapped snapshot through [MutableStateFlow.value] is thread-safe.
      */
     private fun updateProgressSnapshot() {
-        _progress.value = downloadManager.currentDownloads
+        val snapshot = downloadManager.currentDownloads
             .filter { it.state != Download.STATE_COMPLETED }
             .map { download ->
                 DownloadProgress(
@@ -176,5 +185,12 @@ class Media3TrackDownloader @Inject constructor(
                         ?: TrackState.TO_DOWNLOAD,
                 )
             }
+        _progress.value = snapshot
+        progressTicker.onSnapshot(transferring = snapshot.any { it.state == TrackState.DOWNLOADING })
+    }
+
+    private companion object {
+        /** The pace at which Media3's own download notification is refreshed. */
+        const val PROGRESS_INTERVAL_MS = 1_000L
     }
 }
