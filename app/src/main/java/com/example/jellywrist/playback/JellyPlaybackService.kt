@@ -19,7 +19,6 @@ import com.google.android.horologist.audio.AudioOutput
 import com.google.android.horologist.audio.OutputSwitcher
 import com.google.android.horologist.audio.SystemAudioRepository
 import com.example.jellywrist.data.db.CollectionTrackDao
-import com.example.jellywrist.data.db.PlayableTrack
 import com.example.jellywrist.data.db.TrackDao
 import com.example.jellywrist.data.repo.AuthRepository
 import com.example.jellywrist.ui.MainActivity
@@ -31,6 +30,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -116,66 +116,64 @@ class JellyPlaybackService : MediaSessionService() {
             .setSessionActivity(sessionActivityIntent)
             .build()
 
-        restoreQueue(guarded)
+        serviceScope.launch { restoreQueueThenDropRemovedTracks(guarded) }
         persistPeriodically(guarded)
-        dropRemovedTracks(guarded)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
         mediaSession
 
     /** Restores queue + position (PLAN.md §5: resume after restart). */
-    private fun restoreQueue(player: Player) {
-        serviceScope.launch {
-            val saved = queueStore.load() ?: return@launch
-            val session = mediaSession ?: return@launch
-            // awaitSession: this scope runs on Main and the first Keystore read must not.
-            val baseUrl = authRepository.awaitSession()?.baseUrl
+    private suspend fun restoreQueue(player: Player) {
+        val saved = queueStore.load() ?: return
+        val session = mediaSession ?: return
+        // awaitSession: this scope runs on Main and the first Keystore read must not.
+        val baseUrl = authRepository.awaitSession()?.baseUrl
 
-            // Restore only on cold start (empty queue): never overwrite a queue the user
-            // just started. Only tracks still READY and still kept are restored: the bytes of
-            // removed music stay until the next sync pass. The saved order is reapplied because
-            // Room does not guarantee the order of `byIds`.
-            if (player.mediaItemCount == 0 && saved.trackIds.isNotEmpty() && baseUrl != null) {
-                val removed = collectionTrackDao.orphanTrackIds().toSet()
-                val byId = trackDao.byIds(saved.trackIds).associateBy { it.id }
-                val ordered = saved.trackIds.filter { it !in removed }.mapNotNull { byId[it] }
-                val items = MediaItems.playableQueue(ordered, baseUrl, saved.lastCollectionId)
-                // Checked again: the queries above suspend, and the user may have pressed Play.
-                if (items.isNotEmpty() && player.mediaItemCount == 0) {
-                    val resume = QueueCleanup.resumePoint(saved, items.map { it.mediaId })
-                    player.setMediaItems(items, resume.index, resume.positionMs)
-                    player.prepare()
-                }
+        // Restore only on cold start (empty queue): never overwrite a queue the user
+        // just started. Only tracks still READY and still kept are restored: the bytes of
+        // removed music stay until the next sync pass. The saved order is reapplied because
+        // Room does not guarantee the order of `byIds`.
+        if (player.mediaItemCount == 0 && saved.trackIds.isNotEmpty() && baseUrl != null) {
+            val removed = collectionTrackDao.orphanTrackIds().toSet()
+            val byId = trackDao.byIds(saved.trackIds).associateBy { it.id }
+            val ordered = saved.trackIds.filter { it !in removed }.mapNotNull { byId[it] }
+            val items = MediaItems.playableQueue(ordered, baseUrl, saved.lastCollectionId)
+            // Checked again: the queries above suspend, and the user may have pressed Play.
+            if (items.isNotEmpty() && player.mediaItemCount == 0) {
+                val resume = QueueCleanup.resumePoint(saved, items.map { it.mediaId })
+                player.setMediaItems(items, resume.index, resume.positionMs)
+                player.prepare()
             }
-            session.player.addListener(object : Player.Listener {
-                override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
-                    persistNow(player)
-                }
-
-                override fun onIsPlayingChanged(isPlaying: Boolean) {
-                    // Eager save on every pause/stop: the state is already current when the
-                    // service is destroyed, so onDestroy never has to block for it.
-                    if (!isPlaying) persistNow(player)
-                }
-            })
         }
+        session.player.addListener(object : Player.Listener {
+            override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
+                persistNow(player)
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                // Eager save on every pause/stop: the state is already current when the
+                // service is destroyed, so onDestroy never has to block for it.
+                if (!isPlaying) persistNow(player)
+            }
+        })
     }
 
     /**
-     * Takes music out of the queue as soon as it is removed from the watch.
+     * Restores the saved queue, then takes music out of the queue as soon as it is removed from
+     * the watch.
      *
-     * Without this, Home kept showing a deleted song and could still play it: the player holds
-     * what it has already loaded in memory.
+     * Without the second part, Home kept showing a deleted song and could still play it: the
+     * player holds what it has already loaded in memory. The starting state is read before the
+     * restore, so that a removal made while it runs is still seen afterwards.
      */
-    private fun dropRemovedTracks(player: Player) {
-        serviceScope.launch {
-            var before: List<PlayableTrack>? = null
-            collectionTrackDao.observePlayable().distinctUntilChanged().collect { after ->
-                val removed = before?.let { QueueCleanup.removedTracks(it, after) }.orEmpty()
-                before = after
-                if (removed.isNotEmpty()) dropFromQueue(player, removed)
-            }
+    private suspend fun restoreQueueThenDropRemovedTracks(player: Player) {
+        var before = collectionTrackDao.observePlayable().first()
+        restoreQueue(player)
+        collectionTrackDao.observePlayable().distinctUntilChanged().collect { after ->
+            val removed = QueueCleanup.removedTracks(before, after)
+            before = after
+            if (removed.isNotEmpty()) dropFromQueue(player, removed)
         }
     }
 
