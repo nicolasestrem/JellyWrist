@@ -3,6 +3,8 @@ package com.example.jellywrist.sync
 import androidx.work.NetworkType
 import com.example.jellywrist.data.db.SyncOutcome
 import com.example.jellywrist.data.settings.SyncSettings
+import java.io.IOException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -125,6 +127,74 @@ class ManualSyncPolicyTest {
 
         assertFalse(constraints.requiresCharging())
         assertEquals(NetworkType.CONNECTED, constraints.requiredNetworkType)
+    }
+
+    // ── Worker pass ─────────────────────────────────────────────────────────
+
+    @Test
+    fun `a pass without a session is skipped and never shown as a failure`() = runTest {
+        // The periodic job is armed at process start, so on a new install it runs before the
+        // first sign-in. It used to leave "Sync failed" on Home for the user who then signed in.
+        for (manual in listOf(false, true)) {
+            val states = mutableListOf<SyncState>()
+
+            val result = runWorkerPass(signedIn = false, manual = manual, setState = { states += it }) {
+                error("no pass without a session")
+            }
+
+            assertEquals(WorkOutcome.SUCCESS, result)
+            assertEquals(listOf(SyncState.IDLE), states)
+        }
+    }
+
+    @Test
+    fun `a pass reports its state from start to end`() = runTest {
+        val expected = mapOf(
+            SyncOutcome.SUCCESS to listOf(SyncState.SYNCING, SyncState.IDLE),
+            SyncOutcome.PARTIAL to listOf(SyncState.SYNCING, SyncState.IDLE),
+            SyncOutcome.PAUSED to listOf(SyncState.SYNCING, SyncState.PAUSED),
+            SyncOutcome.FAILED to listOf(SyncState.SYNCING, SyncState.FAILED),
+            // Consent needed: the pass has already set PAUSED itself.
+            null to listOf(SyncState.SYNCING),
+        )
+        for ((outcome, expectedStates) in expected) {
+            val states = mutableListOf<SyncState>()
+
+            runWorkerPass(signedIn = true, manual = true, setState = { states += it }) { outcome }
+
+            assertEquals(expectedStates, states)
+        }
+    }
+
+    @Test
+    fun `a pass that throws is a failure, and only an automatic one is retried`() = runTest {
+        for ((manual, expected) in listOf(true to WorkOutcome.FAILURE, false to WorkOutcome.RETRY)) {
+            val states = mutableListOf<SyncState>()
+
+            val result = runWorkerPass(signedIn = true, manual = manual, setState = { states += it }) {
+                throw IOException("test")
+            }
+
+            assertEquals(expected, result)
+            assertEquals(listOf(SyncState.SYNCING, SyncState.FAILED), states)
+        }
+    }
+
+    @Test
+    fun `a pass stopped by the system is paused and the cancellation goes on`() = runTest {
+        val states = mutableListOf<SyncState>()
+        var propagated = false
+
+        try {
+            runWorkerPass(signedIn = true, manual = false, setState = { states += it }) {
+                throw CancellationException("test")
+            }
+        } catch (_: CancellationException) {
+            propagated = true
+        }
+
+        assertTrue(propagated)
+        assertEquals(listOf(SyncState.SYNCING, SyncState.PAUSED), states)
     }
 
     // ── Worker result mapping ───────────────────────────────────────────────

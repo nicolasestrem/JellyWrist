@@ -92,7 +92,7 @@ class WatchScreensUiTest {
         usedBytes = 1_610_612_736L,
         availableDiskBytes = 13_421_772_800L,
         totalDiskBytes = 32L * 1024L * 1024L * 1024L,
-        serverName = "Example Jellyfin",
+        serverUrl = "https://jellyfin.example.com",
         userName = "alex",
         syncLog = listOf(
             SyncLogEntry(

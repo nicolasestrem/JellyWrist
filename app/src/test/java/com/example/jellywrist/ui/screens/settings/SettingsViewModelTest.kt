@@ -2,7 +2,7 @@ package com.example.jellywrist.ui.screens.settings
 
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
-import com.example.jellywrist.data.db.ServerEntity
+import com.example.jellywrist.data.auth.AuthSession
 import com.example.jellywrist.data.db.SyncLogEntity
 import com.example.jellywrist.data.db.SyncOutcome
 import com.example.jellywrist.data.storage.DeviceStorage
@@ -35,7 +35,13 @@ class SettingsViewModelTest {
     private lateinit var trackDownloader: CountingDownloader
     private lateinit var storedBytesFlow: MutableStateFlow<Long>
     private lateinit var syncLogFlow: MutableStateFlow<List<SyncLogEntity>>
-    private lateinit var serverFlow: MutableStateFlow<ServerEntity?>
+    private val session = AuthSession(
+        baseUrl = "https://jellyfin.example.com",
+        accessToken = "test-token",
+        userId = "user-1",
+        userName = "tester",
+        serverId = "server-1",
+    )
     private var periodicArmCalls = 0
     private var factoryResetCalls = 0
     private val events = mutableListOf<String>()
@@ -48,13 +54,6 @@ class SettingsViewModelTest {
         trackDownloader = CountingDownloader()
         storedBytesFlow = MutableStateFlow(1_073_741_824L) // 1 GiB
         syncLogFlow = MutableStateFlow(emptyList())
-        serverFlow = MutableStateFlow(
-            ServerEntity(
-                id = "server-1",
-                baseUrl = "https://jellyfin.example.com",
-                name = "Home Server",
-            ),
-        )
         periodicArmCalls = 0
         factoryResetCalls = 0
         events.clear()
@@ -71,8 +70,7 @@ class SettingsViewModelTest {
         trackDownloader = trackDownloader,
         storedBytesFlow = storedBytesFlow,
         syncLogFlow = syncLogFlow,
-        serverFlow = serverFlow,
-        userNameProvider = { "tester" },
+        sessionProvider = { session },
         schedulePeriodicAction = { periodicArmCalls++ },
         factoryResetAction = {
             factoryResetCalls++
@@ -89,8 +87,7 @@ class SettingsViewModelTest {
             trackDownloader = trackDownloader,
             storedBytesFlow = storedBytesFlow,
             syncLogFlow = syncLogFlow,
-            serverFlow = serverFlow,
-            userNameProvider = { "tester" },
+            sessionProvider = { session },
             schedulePeriodicAction = { periodicArmCalls++ },
             factoryResetAction = {
                 gate.await()
@@ -100,7 +97,7 @@ class SettingsViewModelTest {
         )
 
         vm.uiState.test {
-            awaitMatching { it.serverName == "Home Server" && !it.signingOut }
+            awaitMatching { it.serverUrl == session.baseUrl && !it.signingOut }
 
             vm.signOut { events.add("onComplete") }
             val signingOutState = awaitMatching { it.signingOut }
@@ -112,6 +109,17 @@ class SettingsViewModelTest {
             assertFalse(done.signingOut)
             assertEquals(1, factoryResetCalls)
             assertEquals(listOf("factoryReset", "onComplete"), events)
+
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `the account card gets the user name and the address signed in to`() = runTest {
+        createViewModel().uiState.test {
+            val state = awaitMatching { it.userName != null }
+            assertEquals("tester", state.userName)
+            assertEquals("https://jellyfin.example.com", state.serverUrl)
 
             cancelAndIgnoreRemainingEvents()
         }

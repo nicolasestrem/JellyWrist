@@ -103,6 +103,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Server answers no longer read on the main thread**: the Jellyfin SDK reads and parses responses
   on its caller's thread. Bodies are now read on OkHttp's thread (`BufferedBodyInterceptor`), and
   library refreshes, server checks and Quick Connect calls run off the main thread.
+- **"Sync failed" right after the first sign-in**: the scheduled sync runs as soon as the app starts, and
+  without a session it counted as a failure that Home kept showing. It is now skipped until sign-in.
+- **Server address missing from Settings**: the account card read a server name that was never saved. It
+  now shows the address signed in to, with its protocol.
+- **"Cannot reach server" on a slow link**: the Jellyfin SDK cut every request after 30 seconds, even one
+  that was still loading. Requests now have two minutes, and the log records why one failed.
 - **No more freeze while the network client is built**: its TLS setup blocked the main thread for
   up to 919 ms on a watch. Every first use now happens in the background.
 - **Track counts of unopened albums and playlists**: the library asks the server for the count and

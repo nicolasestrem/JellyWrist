@@ -539,7 +539,7 @@ mean promoting one setting or, worse, sign-out. This is a deliberate, stated exc
 principle 4.
 **Sections.**
 1. `ListHeader` "Settings".
-2. **Account** — a non-interactive `Card` with the user name and server name. Not a disabled
+2. **Account** — a non-interactive `Card` with the user name and server address. Not a disabled
    chip pretending to be tappable (§1.10).
 3. **Sync** — `ListSubHeader` then: `SwitchButton` "Only while charging" · `SwitchButton` "Only
    on Wi-Fi" · an in-place Wear M3 `Stepper` labelled "Check every *n* hours", cycling the

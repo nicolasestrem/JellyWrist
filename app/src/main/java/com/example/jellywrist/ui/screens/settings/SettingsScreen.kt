@@ -125,12 +125,12 @@ fun SettingsScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        state.serverName?.takeIf { it.isNotBlank() }?.let { server ->
+                        state.serverUrl?.takeIf { it.isNotBlank() }?.let { url ->
                             Text(
-                                text = server,
+                                text = url,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }

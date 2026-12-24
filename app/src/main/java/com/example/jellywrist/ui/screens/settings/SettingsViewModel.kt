@@ -3,8 +3,7 @@ package com.example.jellywrist.ui.screens.settings
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.jellywrist.data.db.ServerDao
-import com.example.jellywrist.data.db.ServerEntity
+import com.example.jellywrist.data.auth.AuthSession
 import com.example.jellywrist.data.db.SyncLogDao
 import com.example.jellywrist.data.db.SyncLogEntity
 import com.example.jellywrist.data.db.SyncOutcome
@@ -39,7 +38,8 @@ data class SettingsUiState(
     val usedBytes: Long = 0L,
     val availableDiskBytes: Long = 0L,
     val totalDiskBytes: Long = 0L,
-    val serverName: String? = null,
+    /** Address signed in to, protocol included (DEC-020). */
+    val serverUrl: String? = null,
     val userName: String? = null,
     val syncLog: List<SyncLogEntry> = emptyList(),
     val signingOut: Boolean = false,
@@ -66,8 +66,7 @@ class SettingsViewModel internal constructor(
     private val trackDownloader: TrackDownloader,
     storedBytesFlow: Flow<Long>,
     syncLogFlow: Flow<List<SyncLogEntity>>,
-    serverFlow: Flow<ServerEntity?>,
-    private val userNameProvider: () -> String?,
+    private val sessionProvider: () -> AuthSession?,
     private val schedulePeriodicAction: suspend () -> Unit,
     private val factoryResetAction: suspend () -> Unit,
 ) : ViewModel() {
@@ -79,7 +78,6 @@ class SettingsViewModel internal constructor(
         trackDownloader: TrackDownloader,
         trackDao: TrackDao,
         syncLogDao: SyncLogDao,
-        serverDao: ServerDao,
         authRepository: AuthRepository,
         syncScheduler: SyncScheduler,
         localDataReset: LocalDataReset,
@@ -89,8 +87,7 @@ class SettingsViewModel internal constructor(
         trackDownloader = trackDownloader,
         storedBytesFlow = trackDao.observeStoredBytes(),
         syncLogFlow = syncLogDao.observeRecent(limit = MAX_LOG_ENTRIES),
-        serverFlow = serverDao.observeCurrent(),
-        userNameProvider = { authRepository.currentSession()?.userName },
+        sessionProvider = { authRepository.currentSession() },
         schedulePeriodicAction = { syncScheduler.schedulePeriodic() },
         factoryResetAction = { localDataReset.factoryReset() },
     )
@@ -113,16 +110,16 @@ class SettingsViewModel internal constructor(
         settingsRepository.settings,
         storageMetricsFlow,
         syncLogFlow,
-        serverFlow,
         _signingOut,
-    ) { settings, metrics, logEntities, server, signingOut ->
+    ) { settings, metrics, logEntities, signingOut ->
+        val session = sessionProvider()
         SettingsUiState(
             settings = settings,
             usedBytes = metrics.usedBytes,
             availableDiskBytes = metrics.availableDiskBytes,
             totalDiskBytes = metrics.totalDiskBytes,
-            serverName = server?.name,
-            userName = userNameProvider(),
+            serverUrl = session?.baseUrl,
+            userName = session?.userName,
             syncLog = logEntities.take(MAX_LOG_ENTRIES).map { it.toUi() },
             signingOut = signingOut,
         )

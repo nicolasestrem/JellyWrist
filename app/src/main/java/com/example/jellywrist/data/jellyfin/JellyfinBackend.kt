@@ -3,9 +3,12 @@ package com.example.jellywrist.data.jellyfin
 import kotlinx.coroutines.flow.Flow
 import org.jellyfin.sdk.Jellyfin
 import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.api.client.HttpClientOptions
 import org.jellyfin.sdk.model.api.ServerDiscoveryInfo
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Access port to the Jellyfin SDK: local discovery (UDP 7359 broadcast) and creation of
@@ -34,6 +37,19 @@ interface JellyfinBackend {
 }
 
 /**
+ * Time limits of the SDK's calls. The SDK puts its own on every client it builds, over those of the
+ * shared `OkHttpClient` ([com.example.jellywrist.di.NetworkModule]).
+ *
+ * Its 6 s to connect stay: a server that is away is reported quickly. Its 30 s for the whole call are
+ * too short for a watch: over the Bluetooth link, with a download running, one album page took 21 to
+ * 27 s, and an earlier try had ended as "Cannot reach server" after more than 30 s.
+ */
+internal val SDK_HTTP_OPTIONS = HttpClientOptions(
+    requestTimeout = 2.minutes,
+    socketTimeout = 60.seconds,
+)
+
+/**
  * Production implementation: delegates to the [Jellyfin] instance provided by Hilt.
  *
  * [dagger.Lazy]: building [Jellyfin] builds the shared `OkHttpClient`, whose TLS
@@ -49,5 +65,9 @@ class JellyfinBackendImpl @Inject constructor(
         jellyfin.get().discovery.discoverLocalServers()
 
     override fun apiClient(baseUrl: String, accessToken: String?): ApiClient =
-        jellyfin.get().createApi(baseUrl = baseUrl, accessToken = accessToken)
+        jellyfin.get().createApi(
+            baseUrl = baseUrl,
+            accessToken = accessToken,
+            httpClientOptions = SDK_HTTP_OPTIONS,
+        )
 }

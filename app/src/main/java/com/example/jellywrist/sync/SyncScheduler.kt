@@ -209,6 +209,9 @@ class SyncScheduler @Inject constructor(
 
     override fun observeSyncBlocker(): Flow<String?> = _blocker.asStateFlow()
 
+    /** Whether a Jellyfin session exists: without one, a pass has nothing to do. */
+    internal suspend fun isSignedIn(): Boolean = authRepository.awaitSession() != null
+
     /**
      * Executes a sync pass — delegated to the [SyncEngine].
      *
@@ -292,13 +295,55 @@ internal fun workOutcomeFor(outcome: SyncOutcome?, manual: Boolean): WorkOutcome
 }
 
 /**
+ * Runs one worker [pass], reports its state through [setState] and maps it onto a WorkManager result.
+ *
+ * Signed out, there is nothing to sync, and that is not a failure: the periodic job is armed at
+ * every process start, so on a new install it runs before the first sign-in. Reporting
+ * [SyncState.FAILED] there left "Sync failed" on Home after signing in, until the first download.
+ */
+internal suspend fun runWorkerPass(
+    signedIn: Boolean,
+    manual: Boolean,
+    setState: (SyncState) -> Unit,
+    pass: suspend () -> SyncOutcome?,
+): WorkOutcome {
+    if (!signedIn) {
+        SyncTrace.i("worker skipped: signed out")
+        setState(SyncState.IDLE)
+        return WorkOutcome.SUCCESS
+    }
+    setState(SyncState.SYNCING)
+    return try {
+        val outcome = pass()
+        SyncTrace.i("worker outcome=${outcome?.name ?: "CONSENT_REQUIRED"}")
+        when (outcome) {
+            null -> Unit // explicit consent is required; the state is already PAUSED
+            SyncOutcome.PAUSED -> setState(SyncState.PAUSED)
+            SyncOutcome.FAILED -> setState(SyncState.FAILED)
+            SyncOutcome.SUCCESS, SyncOutcome.PARTIAL -> setState(SyncState.IDLE)
+        }
+        workOutcomeFor(outcome, manual)
+    } catch (e: CancellationException) {
+        // System stop (constraints lost, FGS cap): signal pause then propagate —
+        // WorkManager handles re-scheduling itself (DEC-005).
+        SyncTrace.i("worker cancelled by the system")
+        setState(SyncState.PAUSED)
+        throw e
+    } catch (e: Exception) {
+        SyncTrace.e("worker threw", e)
+        setState(SyncState.FAILED)
+        if (manual) WorkOutcome.FAILURE else WorkOutcome.RETRY
+    }
+}
+
+/**
  * WorkManager worker for sync (PLAN.md §8 task 10).
  *
  * [HiltWorker] with [AssistedInject]: WorkManager instantiates this worker via
  * [HiltWorkerFactory] (already configured in [com.example.jellywrist.JellyWristApp]).
  *
  * This worker is the WorkManager → SyncEngine entry point. It:
- * 1. Checks that a session exists
+ * 1. Checks that a session exists, and stops there without one
  * 2. Signals [SyncState.SYNCING]
  * 3. Delegates to [SyncScheduler.executeSync]
  * 4. Signals the result ([SyncState.PAUSED] or [SyncState.FAILED])
@@ -322,10 +367,12 @@ class ReconWorker @AssistedInject constructor(
         SyncTrace.i(
             "worker start manual=$manual allowMetered=$allowMetered allowLowBattery=$allowLowBattery",
         )
-        syncScheduler.setState(SyncState.SYNCING)
-
-        return try {
-            val outcome = if (manual) {
+        val workOutcome = runWorkerPass(
+            signedIn = syncScheduler.isSignedIn(),
+            manual = manual,
+            setState = syncScheduler::setState,
+        ) {
+            if (manual) {
                 // Manual path (PLAN.md §4.3): **explicit** Wi-Fi acquisition via
                 // Horologist — Wear OS does not turn it on spontaneously and would let
                 // sync crawl over the Bluetooth proxy. The lease serves to WAKE UP Wi-Fi,
@@ -343,29 +390,11 @@ class ReconWorker @AssistedInject constructor(
             } else {
                 syncScheduler.executeSync()
             }
-
-            SyncTrace.i("worker outcome=${outcome?.name ?: "CONSENT_REQUIRED"}")
-            when (outcome) {
-                null -> Unit // explicit consent is required; the state is already PAUSED
-                SyncOutcome.PAUSED -> syncScheduler.setState(SyncState.PAUSED)
-                SyncOutcome.FAILED -> syncScheduler.setState(SyncState.FAILED)
-                SyncOutcome.SUCCESS, SyncOutcome.PARTIAL -> syncScheduler.setState(SyncState.IDLE)
-            }
-            when (workOutcomeFor(outcome, manual)) {
-                WorkOutcome.SUCCESS -> Result.success()
-                WorkOutcome.RETRY -> Result.retry()
-                WorkOutcome.FAILURE -> Result.failure()
-            }
-        } catch (e: CancellationException) {
-            // System stop (constraints lost, FGS cap): signal pause then propagate —
-            // WorkManager handles re-scheduling itself (DEC-005).
-            SyncTrace.i("worker cancelled by the system")
-            syncScheduler.setState(SyncState.PAUSED)
-            throw e
-        } catch (e: Exception) {
-            SyncTrace.e("worker threw", e)
-            syncScheduler.setState(SyncState.FAILED)
-            if (manual) Result.failure() else Result.retry()
+        }
+        return when (workOutcome) {
+            WorkOutcome.SUCCESS -> Result.success()
+            WorkOutcome.RETRY -> Result.retry()
+            WorkOutcome.FAILURE -> Result.failure()
         }
     }
 
