@@ -44,6 +44,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   consent-before-mutation.
 
 ### Changed
+- **Round music screens (`DEC-022`)**: Home, Library, album and playlist pages, songs and the player
+  follow the round screen instead of stacking rectangular rows. Covers fill the screen, buttons sit
+  along the curve, and playback progress runs around the edge (slide along it to seek). Collections
+  kept on the watch come first in the library, a shuffle button starts a collection in random order,
+  and removing a collection asks first. One lilac accent replaces the violet and magenta gradient,
+  which stays on the JellyWrist name.
 - **Sync conditions are opt-in (`DEC-021`)**: "Only while charging" and "Wi-Fi only" are off by default.
   Choices already saved are kept. Turning "Only while charging" off resumes paused downloads at once,
   and the download service no longer starts when nothing is left to download.

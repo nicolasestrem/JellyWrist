@@ -12,7 +12,7 @@ The project is licensed under MIT (`Copyright (c) 2026 nicolasestrem`), with ful
 
 ## Current or starting state
 1. **Single Gradle module (`:app`)** — standalone Wear OS watch application (`DEC-018` removed `:mobile` and merged `:core` into `:app`) [VERIFIED: `settings.gradle.kts`, `app/build.gradle.kts`].
-2. **Application shell and UI** — Hilt DI graph, Wear Compose `SwipeDismissableNavHost`, Watch Launcher Hub (`hub`) + push destinations (`onboarding`, `browse`, `random_mix`, `collection/{collectionId}`, `sync`, `player`, `settings`, `settings/storage`, `settings/log`, `settings/licenses`), the Aurora theme, `NowPlayingPill` player access across drilldowns, classified `ErrorMapper` errors, and a "Resume playback" Tile under package `com.leophir.jellywrist` (Kotlin namespace `com.example.jellywrist`) [VERIFIED: local source tree, `DEC-017`, `DEC-019`].
+2. **Application shell and UI** — Hilt DI graph, Wear Compose `SwipeDismissableNavHost`, Watch Launcher Hub (`hub`) + push destinations (`onboarding`, `browse`, `random_mix`, `collection/{collectionId}`, `sync`, `player`, `settings`, `settings/storage`, `settings/log`, `settings/licenses`), the Aurora theme, round music screens (`DEC-022`), `NowPlayingPill` player access on the list screens, classified `ErrorMapper` errors, and a "Resume playback" Tile under package `com.leophir.jellywrist` (Kotlin namespace `com.example.jellywrist`) [VERIFIED: local source tree, `DEC-017`, `DEC-019`].
 3. **Authentication, Room database, sync, download, and playback are implemented** (detailed below) [VERIFIED: local source tree, `CHANGELOG.md`].
 
 ## Verified stack and dependencies

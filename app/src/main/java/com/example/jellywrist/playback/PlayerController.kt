@@ -31,6 +31,8 @@ import javax.inject.Singleton
  * recomposed whichever list was on screen every second. See [PlayerController.positionMs].
  */
 data class PlayerUiSnapshot(
+    /** Jellyfin id of the current track. */
+    val trackId: String? = null,
     val title: String? = null,
     val artist: String? = null,
     val artworkUri: String? = null,
@@ -106,16 +108,24 @@ class PlayerController @Inject constructor(
         )
     }
 
-    /** Replaces the queue with [tracks] (filtered to `READY` by [MediaItems]) and starts playback. */
+    /**
+     * Replaces the queue with [tracks] (filtered to `READY` by [MediaItems]) and starts playback.
+     *
+     * @param shuffle turns shuffle on or off first; `null` leaves it as the user set it. When on,
+     *   playback starts on a random track instead of [startIndex].
+     */
     fun playQueue(
         tracks: List<TrackEntity>,
         baseUrl: String,
         startIndex: Int = 0,
         collectionId: String? = null,
+        shuffle: Boolean? = null,
     ) = withController { c ->
         val items = MediaItems.playableQueue(tracks, baseUrl, collectionId)
         if (items.isEmpty()) return@withController
-        c.setMediaItems(items, startIndex.coerceIn(0, items.lastIndex), 0L)
+        shuffle?.let { c.shuffleModeEnabled = it }
+        val first = if (shuffle == true) items.indices.random() else startIndex
+        c.setMediaItems(items, first.coerceIn(0, items.lastIndex), 0L)
         c.prepare()
         c.play()
     }
@@ -145,6 +155,7 @@ class PlayerController @Inject constructor(
         val metadata: MediaMetadata = c.mediaMetadata
         val item: MediaItem? = c.currentMediaItem
         _snapshot.value = PlayerUiSnapshot(
+            trackId = item?.mediaId,
             title = metadata.title?.toString() ?: item?.mediaMetadata?.title?.toString(),
             artist = metadata.artist?.toString(),
             artworkUri = metadata.artworkUri?.toString(),

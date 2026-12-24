@@ -15,6 +15,13 @@ sealed interface UiAction {
     data object SignInAgain : UiAction
 }
 
+/** Label of the button for this action. */
+@StringRes
+internal fun UiAction.labelRes(): Int = when (this) {
+    UiAction.Retry -> R.string.error_retry
+    UiAction.SignInAgain -> R.string.error_sign_in_again
+}
+
 /**
  * Classified, user-facing UI error with localized string resource and optional recovery action.
  *

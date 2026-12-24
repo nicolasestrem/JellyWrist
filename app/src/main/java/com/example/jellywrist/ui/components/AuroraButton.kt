@@ -11,20 +11,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.shape.CircleShape
-import com.example.jellywrist.ui.theme.GradientEnd
-import com.example.jellywrist.ui.theme.GradientStart
-import com.example.jellywrist.ui.theme.auroraGradient
+import androidx.wear.compose.material3.MaterialTheme
 
 /**
- * Round button with the signature gradient (violet → magenta) — reserved for the primary action.
+ * Button filled with the accent color, reserved for the main action of a setup screen.
  *
- * Material3 `ButtonColors` only handles a solid color, so we draw the gradient
- * as the background of a clipped [Box]. The pressed indication is a darkening of
- * the gradient (no external ripple dependency — stays lean and reliable under
- * `warningsAsErrors = true`). The caller provides the size (≥ 48 dp touch target)
- * and the content (icon or text).
+ * The caller provides the size (≥ 48 dp touch target) and the content (icon or text).
  */
 @Composable
 fun AuroraButton(
@@ -35,14 +28,11 @@ fun AuroraButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val accent = MaterialTheme.colorScheme.primary
     val background = when {
-        !enabled -> Brush.linearGradient(
-            listOf(GradientStart.copy(alpha = 0.38f), GradientEnd.copy(alpha = 0.38f)),
-        )
-        pressed -> Brush.linearGradient(
-            listOf(GradientStart.copy(alpha = 0.75f), GradientEnd.copy(alpha = 0.75f)),
-        )
-        else -> auroraGradient()
+        !enabled -> accent.copy(alpha = 0.38f)
+        pressed -> accent.copy(alpha = 0.75f)
+        else -> accent
     }
     Box(
         modifier

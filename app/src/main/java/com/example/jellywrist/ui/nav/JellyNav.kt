@@ -190,9 +190,6 @@ fun JellyNav(
                         playerSnapshot = playerSnapshot,
                         onTogglePlayPause = playerViewModel::togglePlayPause,
                         onOpenPlayer = { navController.navigate(JellyRoutes.PLAYER) },
-                        onCollectionClick = { collectionId ->
-                            navController.navigate(JellyRoutes.collectionDetail(collectionId))
-                        },
                         onOpenBrowse = { navController.navigate(JellyRoutes.BROWSE) },
                         onOpenRandomMix = { navController.navigate(JellyRoutes.RANDOM_MIX) },
                         onOpenSync = { navController.navigate(JellyRoutes.SYNC) },
@@ -224,8 +221,6 @@ fun JellyNav(
 
                     BrowseScreen(
                         state = state,
-                        playerSnapshot = playerSnapshot,
-                        onOpenPlayer = { navController.navigate(JellyRoutes.PLAYER) },
                         onCategoryChange = viewModel::selectCategory,
                         onRefresh = viewModel::refresh,
                         onShowMore = viewModel::showMore,
@@ -275,15 +270,18 @@ fun JellyNav(
 
                     CollectionDetailScreen(
                         state = state,
-                        playerSnapshot = playerSnapshot,
-                        onOpenPlayer = { navController.navigate(JellyRoutes.PLAYER) },
+                        currentTrackId = playerSnapshot.trackId,
                         onTogglePinned = viewModel::togglePinned,
                         onConfirmConsent = viewModel::confirmConsent,
                         onDismissConsent = viewModel::dismissConsent,
                         onRefresh = viewModel::refresh,
                         onShowMore = viewModel::showMore,
                         onPlayCollection = {
-                            playerViewModel.playCollection(viewModel.collectionId, 0)
+                            playerViewModel.playCollection(viewModel.collectionId, shuffle = false)
+                            navController.navigate(JellyRoutes.PLAYER)
+                        },
+                        onShuffleCollection = {
+                            playerViewModel.playCollection(viewModel.collectionId, shuffle = true)
                             navController.navigate(JellyRoutes.PLAYER)
                         },
                         onTrackClick = { index ->

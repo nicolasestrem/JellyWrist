@@ -43,8 +43,9 @@ class PlayerViewModel @Inject constructor(
      * Starts playback of a collection from track [startIndex] (index in the **full**
      * list). Since the playable queue is filtered to `READY` tracks, the index is
      * translated: clicking a track that isn't ready starts on the next `READY` track.
+     * [shuffle] is explained at [PlayerController.playQueue].
      */
-    fun playCollection(collectionId: String, startIndex: Int = 0) {
+    fun playCollection(collectionId: String, startIndex: Int = 0, shuffle: Boolean? = null) {
         val baseUrl = authRepository.currentSession()?.baseUrl ?: return
         viewModelScope.launch {
             val tracks = libraryRepository.observeTracks(collectionId).first()
@@ -56,9 +57,10 @@ class PlayerViewModel @Inject constructor(
                 ?: playable.indexOfFirst { candidate ->
                     tracks.indexOfFirst { it.id == candidate.id } >= startIndex
                 }.coerceAtLeast(0)
-            playerController.playQueue(playable, baseUrl, playableIndex, collectionId)
+            playerController.playQueue(playable, baseUrl, playableIndex, collectionId, shuffle)
         }
     }
+
     fun togglePlayPause() = playerController.togglePlayPause()
 
     fun next() = playerController.next()

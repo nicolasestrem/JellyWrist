@@ -14,7 +14,6 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ProgressIndicatorDefaults
 import androidx.wear.compose.material3.Text
 import com.example.jellywrist.R
-import com.example.jellywrist.ui.theme.auroraGradient
 
 /**
  * Compact horizontal storage summary (`Used / Quota`, progress bar, `Free on watch`)
@@ -33,7 +32,7 @@ fun StorageSummaryBar(
     val indicatorBrush = if (overQuota) {
         SolidColor(MaterialTheme.colorScheme.error)
     } else {
-        auroraGradient()
+        SolidColor(MaterialTheme.colorScheme.primary)
     }
     val trackBrush = SolidColor(MaterialTheme.colorScheme.surfaceContainerHigh)
 

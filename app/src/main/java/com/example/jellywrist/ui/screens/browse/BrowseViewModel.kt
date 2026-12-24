@@ -3,6 +3,7 @@ package com.example.jellywrist.ui.screens.browse
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.jellywrist.data.db.CollectionEntity
 import com.example.jellywrist.data.db.CollectionTrackDao
 import com.example.jellywrist.data.db.CollectionTrackStateCounts
 import com.example.jellywrist.data.db.CollectionType
@@ -10,7 +11,6 @@ import com.example.jellywrist.data.repo.AuthRepository
 import com.example.jellywrist.data.repo.LibraryRepository
 import com.example.jellywrist.ui.error.ErrorMapper
 import com.example.jellywrist.ui.error.UiError
-import com.example.jellywrist.ui.screens.hub.CollectionSyncStatus
 import com.google.android.horologist.networks.status.NetworkRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -100,7 +100,9 @@ class BrowseViewModel internal constructor(
     ) { category, collections, stateCounts, limit, (loading, error, baseUrl) ->
         val countsByCollection = stateCounts.associateBy { it.collectionId }
         val sorted = collections.sortedWith(
-            compareBy<com.example.jellywrist.data.db.CollectionEntity> { it.localOnly }
+            // What is on the watch comes first: it plays without a connection.
+            compareByDescending<CollectionEntity> { it.pinned }
+                .thenBy { it.localOnly }
                 .thenBy { (it.sortName ?: it.name).lowercase() },
         )
         val visible = sorted.take(limit).map { entity ->
