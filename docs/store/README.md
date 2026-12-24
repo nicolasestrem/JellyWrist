@@ -64,6 +64,7 @@ Paste this under App access, with user name `demo` and no password:
 JellyWrist is a client for Jellyfin, a self-hosted media server. It needs a server to sign in. Please use the public Jellyfin demo server.
 
 1. On the watch, open JellyWrist and enter this server address: https://demo.jellyfin.org/stable
+   Then tap the arrow on the watch keyboard to submit it.
 2. The watch shows a 6-digit Quick Connect code.
 3. On a computer or phone, open https://demo.jellyfin.org/stable/web/ in a browser and sign in as "demo" with an empty password.
 4. In the same browser tab, open https://demo.jellyfin.org/stable/web/#/quickconnect, enter the code and confirm. The watch signs in by itself.
