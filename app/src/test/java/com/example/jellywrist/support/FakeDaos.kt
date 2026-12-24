@@ -8,6 +8,7 @@ import com.example.jellywrist.data.db.CollectionTrackStateCounts
 import com.example.jellywrist.data.db.CollectionType
 import com.example.jellywrist.data.db.SyncLogDao
 import com.example.jellywrist.data.db.SyncLogEntity
+import com.example.jellywrist.data.db.PlayableTrack
 import com.example.jellywrist.data.db.TrackDao
 import com.example.jellywrist.data.db.TrackEntity
 import com.example.jellywrist.data.db.TrackState
@@ -212,6 +213,13 @@ class FakeCollectionTrackDao(
             val pinnedIds = pinned.map { it.id }.toSet()
             val referenced = currentLinks.filter { it.collectionId in pinnedIds }.map { it.trackId }.toSet()
             currentTracks.filter { it.state == state && it.id in referenced }
+        }
+
+    override fun observePlayable(): Flow<List<PlayableTrack>> =
+        combine(flow, trackDao.observeAll(), collectionDao.observePinned()) { currentLinks, currentTracks, pinned ->
+            val pinnedIds = pinned.map { it.id }.toSet()
+            val referenced = currentLinks.filter { it.collectionId in pinnedIds }.map { it.trackId }.toSet()
+            currentTracks.filter { it.state == TrackState.READY }.map { PlayableTrack(it.id, it.id in referenced) }
         }
 
     override suspend fun outstandingCount(): Int {

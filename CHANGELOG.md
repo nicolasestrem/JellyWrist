@@ -93,6 +93,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the draw clamp and the persisted-preference clamp cannot drift.
 
 ### Fixed
+- **Removed music kept playing**: after a collection was removed from the watch, Home still showed its
+  song and Play still played it until the app restarted. Removed tracks now leave the queue at once,
+  and a restored queue resumes on the right track when earlier ones are gone.
 - **Server answers no longer read on the main thread**: the Jellyfin SDK reads and parses responses
   on its caller's thread. Bodies are now read on OkHttp's thread (`BufferedBodyInterceptor`), and
   library refreshes, server checks and Quick Connect calls run off the main thread.
