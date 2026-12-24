@@ -53,7 +53,6 @@ import com.example.jellywrist.ui.components.WatchRowStyle
 import com.example.jellywrist.ui.components.WatchScreenColumn
 import com.example.jellywrist.ui.components.formatBytes
 import com.example.jellywrist.ui.error.UiAction
-import com.example.jellywrist.ui.theme.auroraGradient
 
 /**
  * Dedicated Random Mix configurator (`50 / 100 / 150 / 200` max, consent-before-mutation).
@@ -169,7 +168,7 @@ fun RandomMixScreen(
                                 .clip(RoundedCornerShape(16.dp))
                                 .then(
                                     if (isSelected) {
-                                        Modifier.background(auroraGradient())
+                                        Modifier.background(MaterialTheme.colorScheme.primary)
                                     } else {
                                         Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)
                                     },

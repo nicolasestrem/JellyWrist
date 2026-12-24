@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -47,16 +48,14 @@ import com.example.jellywrist.ui.components.AuroraChip
 import com.example.jellywrist.ui.components.AuroraChipVariant
 import com.example.jellywrist.ui.components.GradientText
 import com.example.jellywrist.ui.theme.JellyWristTheme
-import com.example.jellywrist.ui.theme.auroraGradient
 
 /**
  * Onboarding screens (PLAN.md §6) — **Quick Connect only** (DEC-010). Purely driven
  * by [OnboardingUiState]: no direct ViewModel access, all events bubble up
  * via lambdas — screens remain previewable and individually testable.
  *
- * "Aurora" styling: the Quick Connect code is painted in the signature purple ->
- * magenta gradient by [GradientText] (large, identifiable at first glance), the brand
- * is placed at the top of the input, main actions are [AuroraChip] with gradient fill.
+ * "Aurora" styling: the Quick Connect code is large and white, the brand is placed at the top of
+ * the input by [GradientText], main actions are [AuroraChip] filled with the accent color.
  *
  * Wear Compose Material3 does not expose a text field: we use [BasicTextField] styled
  * with a rounded `surfaceContainer` background + `outline` border to stay readable on a round screen.
@@ -168,7 +167,7 @@ private fun ServerEntryScreen(
 
 /**
  * Quick Connect code awaiting approval. The 6-digit code is the visual hero:
- * [GradientText] in `displayMedium` paints it in the signature gradient. The status
+ * large and white, in `displayMedium`. The status
  * (Jellyfin instruction / expiration) serves as the explanatory line. While the code
  * is valid, a small [CircularProgressIndicator] signals polling; once expired, the
  * "New code" action.
@@ -185,9 +184,10 @@ private fun QuickConnectScreen(
             tint = MaterialTheme.colorScheme.secondary,
             modifier = Modifier.size(28.dp),
         )
-        GradientText(
+        Text(
             text = state.code,
             style = MaterialTheme.typography.displayMedium,
+            color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
         )
         Text(
@@ -213,7 +213,7 @@ private fun QuickConnectScreen(
 /**
  * Quick Connect unavailable: with no password fallback (DEC-010), the user must
  * enable Quick Connect on the server side (Dashboard -> Settings -> Quick Connect). Error
- * icon, title, hint, then main [AuroraButton] in gradient.
+ * icon, title, hint, then main [AuroraButton].
  */
 @Composable
 private fun QuickConnectUnavailableScreen(onRetry: () -> Unit) {
@@ -454,7 +454,7 @@ private fun ScrollableCenteredColumn(content: @Composable () -> Unit) {
  * aggressively "correct" (`Https://...`, suggestions) and a URL modified without the
  * user's knowledge fails silently — observed on emulator (GAP-010).
  * The IME action `Go` submits directly (and hides the keyboard). The cursor uses the
- * signature gradient for Aurora consistency.
+ * accent color for Aurora consistency.
  */
 @Composable
 private fun InputField(
@@ -471,7 +471,7 @@ private fun InputField(
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
         ),
-        cursorBrush = auroraGradient(),
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         keyboardOptions = KeyboardOptions(
             keyboardType = KeyboardType.Uri,
             capitalization = KeyboardCapitalization.None,

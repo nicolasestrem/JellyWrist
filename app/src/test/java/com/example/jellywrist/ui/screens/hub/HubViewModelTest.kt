@@ -7,7 +7,6 @@ import com.example.jellywrist.data.db.CollectionTrackEntity
 import com.example.jellywrist.data.db.CollectionType
 import com.example.jellywrist.data.db.TrackEntity
 import com.example.jellywrist.data.db.TrackState
-import com.example.jellywrist.data.repo.LibraryRepository
 import com.example.jellywrist.data.settings.SyncSettings
 import com.example.jellywrist.support.FakeCollectionDao
 import com.example.jellywrist.support.FakeCollectionTrackDao
@@ -24,7 +23,6 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -70,13 +68,11 @@ class HubViewModelTest {
         pinnedCollectionsFlow = collectionDao.observePinned(),
         stateCountsFlow = collectionTrackDao.observeStateCounts(),
         settingsFlow = settingsFlow,
-        storedBytesFlow = trackDao.observeStoredBytes(),
         syncStateFlow = syncStateFlow,
         syncBlockerFlow = syncBlockerFlow,
         isUnmeteredFlow = isUnmeteredFlow,
         isChargingFlow = isChargingFlow,
         transferringFlow = transferringFlow,
-        baseUrlProvider = { "https://jellyfin.example.com" },
     )
 
     @Test
@@ -86,67 +82,14 @@ class HubViewModelTest {
         vm.uiState.test {
             assertFalse("nothing is known before the database answers", HubUiState().isLoaded)
             val state = awaitMatching { it.isLoaded }
-            assertEquals("https://jellyfin.example.com", state.baseUrl)
-            assertTrue(state.pinnedCollections.isEmpty())
-            assertNull(state.randomMixActiveCount)
+            assertFalse(state.hasMusicOnWatch)
             assertEquals(HubSyncStatus.SYNCED, state.syncStatus)
-            assertEquals(0L, state.usedBytes)
-            assertEquals(SyncSettings.DEFAULT_QUOTA_BYTES, state.quotaBytes)
             cancelAndIgnoreRemainingEvents()
         }
     }
 
     @Test
-    fun `pinned collections sort non-local playlists before random mix`() = runTest {
-        collectionDao.upsertAll(
-            listOf(
-                CollectionEntity(
-                    id = LibraryRepository.RANDOM_COLLECTION_ID,
-                    type = CollectionType.PLAYLIST,
-                    name = "A-Random Mix",
-                    pinned = true,
-                    localOnly = true,
-                    trackCount = 50,
-                ),
-                CollectionEntity(
-                    id = "p-zebra",
-                    type = CollectionType.PLAYLIST,
-                    name = "Zebra",
-                    pinned = true,
-                    localOnly = false,
-                ),
-                CollectionEntity(
-                    id = "p-alpha",
-                    type = CollectionType.PLAYLIST,
-                    name = "Alpha",
-                    pinned = true,
-                    localOnly = false,
-                ),
-                CollectionEntity(
-                    id = "p-unpinned",
-                    type = CollectionType.PLAYLIST,
-                    name = "Unpinned",
-                    pinned = false,
-                    localOnly = false,
-                ),
-            ),
-        )
-        val vm = createViewModel()
-
-        vm.uiState.test {
-            val state = awaitMatching { it.pinnedCollections.size == 3 }
-            assertEquals(
-                listOf("p-alpha", "p-zebra", LibraryRepository.RANDOM_COLLECTION_ID),
-                state.pinnedCollections.map { it.id },
-            )
-            assertEquals(listOf(false, false, true), state.pinnedCollections.map { it.isLocalRandomMix })
-            assertEquals(50, state.randomMixActiveCount)
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `state counts from observeStateCounts drive collection and hub sync statuses`() = runTest {
+    fun `state counts from observeStateCounts drive the sync status`() = runTest {
         collectionDao.upsertAll(
             listOf(
                 CollectionEntity(
@@ -174,35 +117,22 @@ class HubViewModelTest {
         val vm = createViewModel()
 
         vm.uiState.test {
-            val queued = awaitMatching { it.pinnedCollections.singleOrNull()?.status is CollectionSyncStatus.Queued }
-            assertEquals(CollectionSyncStatus.Queued(done = 1, total = 2), queued.pinnedCollections.single().status)
-            assertEquals(100L, queued.usedBytes)
-            assertEquals(HubSyncStatus.QUEUED, queued.syncStatus)
+            val queued = awaitMatching { it.syncStatus == HubSyncStatus.QUEUED }
+            assertTrue(queued.hasMusicOnWatch)
 
             // Waiting for Wi-Fi when unmeteredOnly=true and network becomes metered.
             isUnmeteredFlow.value = false
-            val wifiWait = awaitMatching { it.syncStatus == HubSyncStatus.WAITING_WIFI }
-            assertEquals(CollectionSyncStatus.WaitingForWifi, wifiWait.pinnedCollections.single().status)
+            awaitMatching { it.syncStatus == HubSyncStatus.WAITING_WIFI }
 
             // Waiting for charger when unmetered but off charger.
             isUnmeteredFlow.value = true
             isChargingFlow.value = false
-            val chargerWait = awaitMatching { it.syncStatus == HubSyncStatus.WAITING_CHARGER }
-            assertEquals(CollectionSyncStatus.WaitingForCharger, chargerWait.pinnedCollections.single().status)
+            awaitMatching { it.syncStatus == HubSyncStatus.WAITING_CHARGER }
 
-            // Downloading state.
+            // Room keeps DOWNLOADING on a paused track, so only the live state means "syncing".
             isChargingFlow.value = true
             trackDao.updateState("t2", TrackState.DOWNLOADING)
-            val downloading = awaitMatching {
-                it.pinnedCollections.singleOrNull()?.status is CollectionSyncStatus.Downloading &&
-                    it.syncStatus == HubSyncStatus.QUEUED
-            }
-            assertEquals(
-                CollectionSyncStatus.Downloading(done = 1, total = 2),
-                downloading.pinnedCollections.single().status,
-            )
-            // Queued so far: Room keeps DOWNLOADING on a paused track, so only the live state
-            // means "syncing".
+            awaitMatching { it.syncStatus == HubSyncStatus.QUEUED }
             transferringFlow.value = true
             awaitMatching { it.syncStatus == HubSyncStatus.SYNCING }
             transferringFlow.value = false
@@ -210,25 +140,12 @@ class HubViewModelTest {
             awaitMatching { it.syncStatus == HubSyncStatus.WAITING_WIFI }
             isUnmeteredFlow.value = true
 
-            // Pending budget -> WaitingForSpace.
             trackDao.updateState("t2", TrackState.PENDING_BUDGET)
-            val spaceWait = awaitMatching { it.syncStatus == HubSyncStatus.WAITING_SPACE }
-            assertEquals(CollectionSyncStatus.WaitingForSpace, spaceWait.pinnedCollections.single().status)
+            awaitMatching { it.syncStatus == HubSyncStatus.WAITING_SPACE }
 
-            // Errors -> Errors(1).
-            trackDao.updateState("t2", TrackState.ERROR)
-            val errors = awaitMatching { it.pinnedCollections.singleOrNull()?.status is CollectionSyncStatus.Errors }
-            assertEquals(CollectionSyncStatus.Errors(1), errors.pinnedCollections.single().status)
-
-            // All done (READY + UNSUPPORTED) -> Ready(2, 2) and SYNCED.
+            // All done: READY + UNSUPPORTED leaves nothing to download.
             trackDao.updateState("t2", TrackState.UNSUPPORTED)
-            val ready = awaitMatching {
-                it.pinnedCollections.singleOrNull()?.status is CollectionSyncStatus.Ready &&
-                    it.usedBytes == 300L
-            }
-            assertEquals(CollectionSyncStatus.Ready(ready = 2, total = 2), ready.pinnedCollections.single().status)
-            assertEquals(300L, ready.usedBytes)
-            assertEquals(HubSyncStatus.SYNCED, ready.syncStatus)
+            awaitMatching { it.syncStatus == HubSyncStatus.SYNCED }
 
             // Blocker surfaces even when queued.
             syncStateFlow.value = SyncState.QUEUED

@@ -40,7 +40,11 @@ class FakeCollectionDao : CollectionDao {
         flow.value = rows.values.toList()
     }
 
+    /** Called on the writing thread for each upsert, with the rows written. */
+    var onUpsert: ((List<CollectionEntity>) -> Unit)? = null
+
     override suspend fun upsertAll(collections: List<CollectionEntity>) {
+        onUpsert?.invoke(collections)
         collections.forEach { rows[it.id] = it }
         emit()
     }
@@ -53,6 +57,14 @@ class FakeCollectionDao : CollectionDao {
     override fun observePinned(): Flow<List<CollectionEntity>> = flow.map { list -> list.filter { it.pinned } }
 
     override suspend fun byId(id: String): CollectionEntity? = rows[id]
+
+    /** Number of ids in each [byIds] query. */
+    val lookupSizes = mutableListOf<Int>()
+
+    override suspend fun byIds(ids: List<String>): List<CollectionEntity> {
+        lookupSizes += ids.size
+        return ids.mapNotNull { rows[it] }
+    }
 
     override fun observeById(id: String): Flow<CollectionEntity?> = flow.map { rows[id] }
 

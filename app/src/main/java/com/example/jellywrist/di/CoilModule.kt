@@ -10,6 +10,7 @@ import coil3.request.crossfade
 import com.example.jellywrist.BuildConfig
 import com.example.jellywrist.data.jellyfin.JellyfinUrls
 import com.example.jellywrist.data.repo.AuthRepository
+import dagger.Lazy
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -38,21 +39,25 @@ object CoilModule {
     @Singleton
     fun provideImageLoader(
         @ApplicationContext context: Context,
-        okHttpClient: OkHttpClient,
+        okHttpClient: Lazy<OkHttpClient>,
         authRepository: AuthRepository,
     ): ImageLoader {
-        val authedClient = okHttpClient.newBuilder()
-            .addInterceptor { chain ->
-                val request = chain.request().newBuilder()
-                authRepository.currentSession()?.let { session ->
-                    request.header(
-                        JellyfinUrls.HEADER_AUTHORIZATION,
-                        JellyfinUrls.authorizationHeader(session, BuildConfig.VERSION_NAME),
-                    )
+        // Built on the first cover fetch, off the main thread: the loader itself is created on
+        // the main thread, where the client's TLS setup froze the screen (919 ms measured).
+        val authedClient by lazy {
+            okHttpClient.get().newBuilder()
+                .addInterceptor { chain ->
+                    val request = chain.request().newBuilder()
+                    authRepository.currentSession()?.let { session ->
+                        request.header(
+                            JellyfinUrls.HEADER_AUTHORIZATION,
+                            JellyfinUrls.authorizationHeader(session, BuildConfig.VERSION_NAME),
+                        )
+                    }
+                    chain.proceed(request.build())
                 }
-                chain.proceed(request.build())
-            }
-            .build()
+                .build()
+        }
 
         return ImageLoader.Builder(context)
             .components {

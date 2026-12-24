@@ -73,3 +73,18 @@ fun JellyImage(
         placeholder = fallback,
     )
 }
+
+/** Full-screen cover at [url], faded in. Shows nothing until it is loaded, or if it cannot be. */
+@Composable
+fun JellyArtwork(url: String, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val request = remember(context, url) {
+        ImageRequest.Builder(context).data(url).crossfade(true).build()
+    }
+    AsyncImage(
+        model = request,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = modifier,
+    )
+}

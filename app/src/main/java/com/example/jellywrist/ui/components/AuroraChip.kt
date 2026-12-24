@@ -32,11 +32,10 @@ import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
-import com.example.jellywrist.ui.theme.auroraGradient
 
 /** Visual variants of [AuroraChip]. */
 enum class AuroraChipVariant {
-    /** Signature gradient background (primary action / selection). */
+    /** Accent background (primary action / selection). */
     Filled,
 
     /** Tonal surface (default list row). */
@@ -89,7 +88,7 @@ fun AuroraChip(
             .fillMaxWidth()
             .heightIn(min = 52.dp)
             .clip(shape)
-            .then(if (isFilled) Modifier.background(auroraGradient()) else Modifier.background(surfaceColor))
+            .then(if (isFilled) Modifier.background(MaterialTheme.colorScheme.primary) else Modifier.background(surfaceColor))
             .then(if (isOutlined) Modifier.border(1.dp, MaterialTheme.colorScheme.outline, shape) else Modifier)
             .then(if (pressed) Modifier.alpha(0.85f) else Modifier)
             .then(

@@ -43,7 +43,7 @@ fun NowPlayingPill(
 ) {
     val displayTitle = title?.takeIf { it.isNotBlank() }
         ?: stringResource(R.string.player_unknown_title)
-    val openPlayerDescription = stringResource(R.string.hub_player_subtitle)
+    val openPlayerDescription = stringResource(R.string.hub_open_player)
 
     FilledTonalButton(
         onClick = onClick,

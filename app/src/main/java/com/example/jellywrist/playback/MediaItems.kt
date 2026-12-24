@@ -47,7 +47,13 @@ object MediaItems {
         collectionId: String? = null,
     ): MediaItem {
         val artworkUri = track.imageTag?.let {
-            JellyfinUrls.primaryImage(baseUrl, track.albumId ?: track.id, it).toUri()
+            // Home and the player show the cover on the whole screen (DEC-022).
+            JellyfinUrls.primaryImage(
+                baseUrl = baseUrl,
+                itemId = track.albumId ?: track.id,
+                tag = it,
+                fillWidth = JellyfinUrls.FULL_SCREEN_COVER_WIDTH,
+            ).toUri()
         }
         val metadataBuilder = MediaMetadata.Builder()
             .setTitle(track.title)

@@ -4,6 +4,7 @@ import android.content.Context
 import com.example.jellywrist.BuildConfig
 import com.example.jellywrist.data.jellyfin.JellyfinBackend
 import com.example.jellywrist.data.jellyfin.JellyfinBackendImpl
+import com.example.jellywrist.data.net.BufferedBodyInterceptor
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -11,8 +12,10 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import org.jellyfin.sdk.Jellyfin
+import org.jellyfin.sdk.android.androidDevice
 import org.jellyfin.sdk.createJellyfin
 import org.jellyfin.sdk.model.ClientInfo
+import org.jellyfin.sdk.model.DeviceInfo
 import javax.inject.Singleton
 
 /**
@@ -35,6 +38,8 @@ abstract class JellyfinModule {
     abstract fun bindJellyfinBackend(impl: JellyfinBackendImpl): JellyfinBackend
 
     companion object {
+        private const val SPEED_BUILD_TYPE = "speed"
+
         /**
          * The SDK instance is built on the **shared OkHttp client**: JSON calls thus
          * benefit from the same TLS policy (opt-in pinning, DEC-006) as Media3 downloads
@@ -50,8 +55,22 @@ abstract class JellyfinModule {
             // `context` is required with the Android variant of the SDK (jellyfin-android).
             context = appContext
             clientInfo = ClientInfo("JellyWrist", BuildConfig.VERSION_NAME)
-            apiClientFactory = org.jellyfin.sdk.api.okhttp.OkHttpFactory(base = okHttpClient)
-            // deviceInfo is auto-filled via androidDevice(context) (Build.MODEL / MANUFACTURER).
+            // The derived client keeps the shared connection pool and TLS policy.
+            apiClientFactory = org.jellyfin.sdk.api.okhttp.OkHttpFactory(
+                base = okHttpClient.newBuilder()
+                    .addInterceptor(BufferedBodyInterceptor)
+                    .build(),
+            )
+            deviceInfo = androidDevice(appContext).let { device ->
+                if (BuildConfig.BUILD_TYPE == SPEED_BUILD_TYPE) {
+                    // ANDROID_ID is the same for two apps signed with the same key, and the server
+                    // drops a user's earlier token when they sign in again from the same device ID:
+                    // signing in to the speed build would sign the everyday app out.
+                    DeviceInfo(id = "${device.id}-speed", name = "${device.name} (speed test)")
+                } else {
+                    device
+                }
+            }
         }
     }
 }

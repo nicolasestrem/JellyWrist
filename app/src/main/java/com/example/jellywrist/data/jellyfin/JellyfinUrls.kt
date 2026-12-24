@@ -49,6 +49,9 @@ object JellyfinUrls {
     ): String =
         """MediaBrowser Token="${session.accessToken}", Client="JellyWrist", Device="$device", DeviceId="${session.userId}", Version="$clientVersion""""
 
+    /** Width of a cover that fills the watch screen. */
+    const val FULL_SCREEN_COVER_WIDTH = 480
+
     const val HEADER_AUTHORIZATION = "Authorization"
 
     const val DEVICE_WATCH = "Wear OS"

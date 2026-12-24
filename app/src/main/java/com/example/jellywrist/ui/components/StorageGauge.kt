@@ -16,10 +16,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.MaterialTheme
-import com.example.jellywrist.ui.theme.auroraGradient
 
 /**
- * Ring-shaped storage gauge — signature-gradient arc over a gray track.
+ * Ring-shaped storage gauge — accent arc over a gray track.
  *
  * Hero component of `SettingsStorageScreen`. The inner [center] slot is inset cleanly from
  * the stroke so `Used` and `Quota` labels never overlap or clip against the ring.
@@ -39,7 +38,7 @@ fun StorageGauge(
     val overQuota = totalBytes > 0L && usedBytes > totalBytes
     val fraction = if (totalBytes <= 0L) 0f else (usedBytes.toFloat() / totalBytes).coerceIn(0f, 1f)
     val trackColor = MaterialTheme.colorScheme.surfaceContainer
-    val arcBrush = if (overQuota) SolidColor(MaterialTheme.colorScheme.error) else auroraGradient()
+    val arcBrush = if (overQuota) SolidColor(MaterialTheme.colorScheme.error) else SolidColor(MaterialTheme.colorScheme.primary)
 
     Box(modifier = modifier.size(diameter), contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.size(diameter)) {

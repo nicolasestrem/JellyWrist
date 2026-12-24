@@ -1,5 +1,6 @@
 package com.example.jellywrist.ui.nav
 
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -180,14 +181,15 @@ fun JellyNav(
                     val viewModel: HubViewModel = hiltViewModel()
                     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
+                    // Logs "Fully drawn" when the hub shows real values: the start time a user feels.
+                    // `am start -W` stops at the loading spinner.
+                    ReportDrawnWhen { state.isLoaded }
+
                     HubScreen(
                         state = state,
                         playerSnapshot = playerSnapshot,
                         onTogglePlayPause = playerViewModel::togglePlayPause,
                         onOpenPlayer = { navController.navigate(JellyRoutes.PLAYER) },
-                        onCollectionClick = { collectionId ->
-                            navController.navigate(JellyRoutes.collectionDetail(collectionId))
-                        },
                         onOpenBrowse = { navController.navigate(JellyRoutes.BROWSE) },
                         onOpenRandomMix = { navController.navigate(JellyRoutes.RANDOM_MIX) },
                         onOpenSync = { navController.navigate(JellyRoutes.SYNC) },
@@ -196,8 +198,11 @@ fun JellyNav(
                 }
 
                 composable(JellyRoutes.PLAYER) {
+                    val positionMs by playerViewModel.positionMs.collectAsStateWithLifecycle()
+
                     PlayerScreen(
                         snapshot = playerSnapshot,
+                        positionMs = { positionMs },
                         onTogglePlayPause = playerViewModel::togglePlayPause,
                         onNext = playerViewModel::next,
                         onPrevious = playerViewModel::previous,
@@ -216,8 +221,6 @@ fun JellyNav(
 
                     BrowseScreen(
                         state = state,
-                        playerSnapshot = playerSnapshot,
-                        onOpenPlayer = { navController.navigate(JellyRoutes.PLAYER) },
                         onCategoryChange = viewModel::selectCategory,
                         onRefresh = viewModel::refresh,
                         onShowMore = viewModel::showMore,
@@ -267,15 +270,18 @@ fun JellyNav(
 
                     CollectionDetailScreen(
                         state = state,
-                        playerSnapshot = playerSnapshot,
-                        onOpenPlayer = { navController.navigate(JellyRoutes.PLAYER) },
+                        currentTrackId = playerSnapshot.trackId,
                         onTogglePinned = viewModel::togglePinned,
                         onConfirmConsent = viewModel::confirmConsent,
                         onDismissConsent = viewModel::dismissConsent,
                         onRefresh = viewModel::refresh,
                         onShowMore = viewModel::showMore,
                         onPlayCollection = {
-                            playerViewModel.playCollection(viewModel.collectionId, 0)
+                            playerViewModel.playCollection(viewModel.collectionId, shuffle = false)
+                            navController.navigate(JellyRoutes.PLAYER)
+                        },
+                        onShuffleCollection = {
+                            playerViewModel.playCollection(viewModel.collectionId, shuffle = true)
                             navController.navigate(JellyRoutes.PLAYER)
                         },
                         onTrackClick = { index ->

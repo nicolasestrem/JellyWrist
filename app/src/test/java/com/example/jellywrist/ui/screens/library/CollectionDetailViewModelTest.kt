@@ -141,6 +141,7 @@ class CollectionDetailViewModelTest {
             assertEquals(30, page1.visibleTracks.size)
             assertEquals(45, page1.remainingTrackCount)
             assertEquals(75, page1.totalTrackCount)
+            assertFalse("an album has one artist", page1.showTrackArtists)
             assertEquals(29, page1.visibleTracks.last().fullIndex)
 
             vm.showMore()
@@ -163,7 +164,7 @@ class CollectionDetailViewModelTest {
             listOf(CollectionEntity(id = collectionUuid, type = CollectionType.PLAYLIST, name = "Mix")),
         )
         val tracks = listOf(
-            TrackEntity(id = "t1", title = "R1", state = TrackState.READY),
+            TrackEntity(id = "t1", title = "R1", durationMs = 61_000L, state = TrackState.READY),
             TrackEntity(id = "t2", title = "R2", state = TrackState.READY),
             TrackEntity(id = "t3", title = "U1", state = TrackState.UNSUPPORTED),
             TrackEntity(id = "t4", title = "U2", state = TrackState.UNSUPPORTED),
@@ -181,6 +182,8 @@ class CollectionDetailViewModelTest {
             val state = awaitMatching { it.totalTrackCount == 6 }
             assertEquals(2, state.readyCount)
             assertEquals(3, state.unsupportedCount)
+            assertEquals(61_000L, state.visibleTracks.first().durationMs)
+            assertTrue("a playlist mixes artists", state.showTrackArtists)
             cancelAndIgnoreRemainingEvents()
         }
     }

@@ -52,6 +52,15 @@ android {
             signingConfig = signingConfigs.getByName("release")
                 .takeIf { releaseKeystoreProperties.getProperty("storeFile") != null }
         }
+        // The release build under its own application ID, to measure real speed on a watch: a debug
+        // build runs uncompiled. It installs beside the everyday app and shares no data with it.
+        // Never published.
+        create("speed") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".speed"
+            signingConfig = signingConfigs.getByName("debug")
+            isProfileable = true
+        }
     }
 
     buildFeatures {

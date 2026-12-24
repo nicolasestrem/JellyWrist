@@ -170,7 +170,7 @@
 - Requirements/components affected: **REQ-009** (player UI now fully conforms to Wear media patterns — seek + time readout). No other REQ changed.
 - Compatibility or migration impact: UI-layer only; no API/data/DB change. Existing 133 JVM tests remain green.
 - Supersedes: `03_MASTER_PRODUCTION_SPEC.md` line *"No visual redesign: Current Compose M3 Wear OS patterns preserved."*
-- Superseded by: DEC-017 (screen design superseded; Aurora palette, typography, gradient tokens, Material vector icons, and player controls are preserved).
+- Superseded by: DEC-017 (screen design superseded; Aurora palette, typography, gradient tokens, Material vector icons, and player controls are preserved); accent colors and gradient use superseded by DEC-022.
 - Evidence/links: This session's approved plan; on-device Wear OS emulator screenshot of the Aurora onboarding screen (OLED black + gradient wordmark + gradient "Se connecter" button).
 
 ## DEC-012: JellyWrist product identity and upgrade continuity
@@ -266,7 +266,7 @@
 - Requirements/components affected: REQ-006, REQ-007, REQ-008, REQ-009, REQ-011; `:app` UI, `LibraryRepository`, `SettingsRepository`, `CollectionTrackDao`, `SyncEngine`, `KeepOnWatchCoordinator`, `SyncScheduler`, `NetworkAwareness`, `CoilModule`, `JellyPlaybackService`, `JellyDownloadService`, `JellyTile`, `MainActivity`.
 - Compatibility or migration impact: No Room schema change (`JellyDatabase` stays at version 2); no `:core` wire protocol break; no change to `applicationId` or persistence identifiers (`DEC-016`).
 - Supersedes: `DEC-011`'s screen design and `DEC-014` (unapproved proposal). Preserves `DEC-011`'s Aurora design tokens, `DEC-012`/`DEC-016` identity, and `DEC-013` `:mobile` compatibility.
-- Superseded by: — (`NowPlayingPill` height amended from `44.dp` to `48.dp` by DEC-020)
+- Superseded by: — (`NowPlayingPill` height amended from `44.dp` to `48.dp` by DEC-020; hub, browse, collection detail and player screen design superseded by DEC-022)
 - Evidence/links: `ui/nav/JellyNav.kt`, `ui/screens/hub/`, `ui/screens/browse/`, `ui/screens/random/`, `ui/screens/library/CollectionDetail*`, `ui/screens/sync/`, `ui/screens/settings/`, `ui/screens/player/PlayerScreen.kt`, `ui/error/ErrorMapper.kt`, `ui/components/WatchScaffold.kt`, `ui/components/NowPlayingPill.kt`, `di/CoilModule.kt`, `data/db/Daos.kt`, `data/repo/LibraryRepository.kt`, `sync/SyncEngine.kt`, `sync/KeepOnWatchCoordinator.kt`, `gradle/libs.versions.toml`.
 
 ## DEC-018 — Retire `:mobile` phone companion & Wearable Data Layer; fold `:core` into `:app`
@@ -336,3 +336,25 @@
 - Supersedes: the default constraints of REQ-007.
 - Superseded by: —
 - Evidence/links: Owner request "remove charge and wifi on by default" (2026-12-22).
+
+## DEC-022 — Round music screens
+- Date: 2026-12-24
+- Status: **LOCKED**
+- Owner/approver: nicolasestrem
+- Context: The owner found the interface "ugly" and sluggish, then noted that it was "still a large square in a round": stacked rectangular rows in a circular screen. Drawings of round screens were proposed and the owner chose all the music screens.
+- Decision:
+  1. **Home, Library, Collection detail (cover page and songs) and Player follow the circle.** Covers fill the screen or are round, actions are round buttons placed along the curve, and list rows shrink and move with the curve. Sync, Random mix, Settings and onboarding stay lists, in the new colors.
+  2. **Shared parts** in `ui/components/`: `RoundScreen` (sizes and placement), `RoundIconButton`, `RoundList` and `ProgressRing`. The math is in `RoundGeometry`, as pure functions. Sizes come from drawings of a 466 px screen and scale with the real one; touch targets stay at least 48 dp.
+  3. **Home** shows the current track with play/pause and four destinations: library, random mix, sync, settings. Collections kept on the watch are listed first in the library instead, with a check.
+  4. **Player**: progress runs around the edge and is dragged there to seek. The seek applies when the finger lifts. The left side of the ring does not seek, because swiping right from there goes back. The crown stays the volume.
+  5. **Colors**: one lilac accent (`#C9B8FF`, black text on it) for what is on, selected or kept, and white for the main action of a screen. The violet-to-magenta gradient is kept for the JellyWrist name only.
+  6. **Removing a collection asks for confirmation**, because its button is now an icon next to Play.
+  7. The Now Playing pill leaves Library and Collection detail, where Home is one swipe back. It stays on the other screens.
+- Rationale: Owner choice. Scrolling only moves layers, read while drawing: no row is composed or measured again for its new size.
+- Alternatives considered: Rounding one screen first (rejected by the owner); `TransformingLazyColumn` for the new lists (its transformations shrink rows, but do not place a cover along the curve).
+- Consequences/trade-offs: Icon buttons have no visible label; each has a spoken description. Elapsed time is shown only while seeking.
+- Requirements/components affected: REQ-009; `ui/nav/JellyNav.kt`, `ui/theme/`, `ui/components/`, `ui/screens/{hub,browse,library,player}`, `PlayerController.playQueue` (shuffle), `MediaItems` (full-screen covers).
+- Compatibility or migration impact: UI only; no database, settings or server change.
+- Supersedes: the gradient accent of DEC-011; the hub content, the pill on every drilldown and `WatchScreenColumn` on every scrollable screen of DEC-017. The navigation graph, bounded lists and error handling of DEC-017 stay.
+- Superseded by: —
+- Evidence/links: Owner feedback "Interface is still a largeb square in a round" and choice "All the music screens" (2026-12-24).
