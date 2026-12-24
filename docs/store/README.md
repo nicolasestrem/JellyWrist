@@ -54,9 +54,9 @@ Each type needs a video link. Film the watch and upload the videos as unlisted.
 
 ## Reviewer access
 
-The demo account can approve a Quick Connect code (checked from a computer on 2026-12-24). Signing in to
-that server from the watch is still to be checked. The server holds five songs and is reset every day, and
-it is not ours: check that it answers before each review.
+These steps were followed on a watch on 2026-12-24: sign-in with a Quick Connect code, then an album
+downloaded and played. The server holds five songs and is reset every day, and it is not ours: check that it
+answers before each review.
 
 Paste this under App access, with user name `demo` and no password:
 

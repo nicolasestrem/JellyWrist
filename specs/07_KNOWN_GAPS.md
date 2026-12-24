@@ -174,10 +174,11 @@
 - Evidence/sources: Instrumented-test run (17/17) and cold start on a physical device, API 36
   [VERIFIED]. Signed-in passes of 2026-12-23 and 2026-12-24 covered playback and download, opening
   the player from the watch face icon, the now-playing pill, the empty state, crown scrolling, crown
-  volume and the signed-out tile.
+  volume and the signed-out tile. At the largest system font size, nothing overlapped on Home, Library,
+  a playlist, Settings and Sync (2026-12-24).
 - Work blocked: Nothing.
 - Resolution needed: Open the app from the signed-in tile and from the download notification, and
-  check the screens at the largest system font size.
+  check the player and the random mix at the largest system font size.
 - Owner: nicolasestrem
 - Status: OPEN — small remainder of the device pass.
 
