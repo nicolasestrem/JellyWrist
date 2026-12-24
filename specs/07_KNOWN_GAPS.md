@@ -74,7 +74,7 @@
 - Owner: nicolasestrem
 - Status: OPEN — check with a real Wi-Fi drop before changing the network observer.
 
-### GAP-024 — UI speed fixes are not yet confirmed on a watch
+### GAP-024 — Loading a large library is not measured on a watch
 - Type: verification gap
 - Description: Measured on a physical watch on 2026-12-23, before the speed fixes, with a debug
   build not compiled ahead of time: 40 of 64 frames janky while scrolling the library (50th
@@ -84,18 +84,24 @@
   Repeated on 2026-12-24 with the fixes, same kind of build: no main-thread violation left and no
   long freeze, but cold start still 2.3 to 2.4 s, and two scrolling runs too far apart to compare
   (29% of 120 frames janky, then 86% of 49).
-  On 2026-12-24 the `speed` build with the round screens (DEC-022) started cold in about 0.5 s (9 runs,
-  499 to 536 ms, not compiled ahead of time). Scrolling is still to be measured on it, and the
-  "Fully drawn" line did not show in the watch's log.
+  On 2026-12-24 the `speed` build with the round screens (DEC-022) started cold in about 0.5 s
+  (`am start -W`, 5 runs per state) and scrolled the library with 0.5 to 2.5% janky frames (3 runs of
+  swipes per state):
+
+  | Compiled as | Cold start (ms) | Fully drawn (ms) | Janky frames |
+  | --- | --- | --- | --- |
+  | installed (`verify`) | 497 to 625 | 950 to 1055 | 1.02 to 2.46% |
+  | `speed-profile` | 446 to 575 | 776 to 937 | 0.51 to 1.05% |
+  | `speed` | 568 to 638 | 959 to 1098 | 0.51 to 1.06% |
+
+  Compiling all the code (`speed`) is no faster than `speed-profile`, so these runs give no reason to
+  add a baseline profile. The debug runs also had the old design, so the gain has no single cause.
 - Evidence/sources: `dumpsys gfxinfo` over 7 swipes, `am start -W`, StrictMode logs.
-- Why it matters: `am start -W` stops at the loading spinner, before any library or player code, so
-  what is left of the start is process and Compose start-up. How much of it, and of the stutter, comes
-  from the debug build itself is unknown.
+- Why it matters: only one library was measured. A refresh of a much larger one is where slow lists
+  would show again.
 - Work blocked: Nothing.
-- Resolution needed: Measure the `speed` build (README) signed in to the same server: `am start -W`,
-  the "Fully drawn" log line, and `dumpsys gfxinfo` for the same swipes, compiled with
-  `speed-profile` and then `speed`. A clear gain between the two calls for a baseline profile of the
-  app's own code. Also load a large library over plain HTTP, sign-in included.
+- Resolution needed: Load a large library over plain HTTP with the `speed` build (README), sign-in
+  included, and scroll during the refresh.
 - Owner: nicolasestrem
 - Status: OPEN — needs a device pass.
 

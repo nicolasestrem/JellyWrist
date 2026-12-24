@@ -187,7 +187,7 @@ Jellyfin endpoints consumed by the app [VERIFIED: PLAN.md §3.3]:
 - **Budget:** User-configurable quota (default ~6 GB on a 32 GB Wear OS watch). Dedicated storage gauge shows used / quota / free disk.
 - **Capacity check:** `BudgetPlanner.plan()` runs before enqueue. `SyncEngine` prioritizes user-selected pinned collections (`!localOnly`) ahead of the capped (`<= 200` tracks) local random mix so playlists claim remaining capacity first. If download batch exceeds budget: partial queue + visible alert. Never silent failure.
 - **Artist batching:** "Download all" for an artist resolves albums greedily up to budget cap. Remaining albums get status `PENDING_BUDGET` and auto-release when space frees (PLAN.md §4.4).
-- **Orphan purge:** Track removed from all pinned collections (including when the last pinned collection is unpinned) → file deleted (refcounted via `CollectionTrack` n-n table, REQ-006).
+- **Orphan purge:** Track removed from all pinned collections (including when the last pinned collection is unpinned) → file deleted (refcounted via `CollectionTrack` n-n table, REQ-006). The playback queue drops the track at once, without waiting for the file to be deleted.
 - **Storage full:** Sync stops, user sees warning, must free space or adjust quota before sync resumes.
 
 ## Configuration and secrets
