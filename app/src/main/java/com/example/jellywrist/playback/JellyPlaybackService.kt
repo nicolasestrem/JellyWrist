@@ -18,6 +18,8 @@ import com.example.jellywrist.di.PlaybackDataSource
 import com.google.android.horologist.audio.AudioOutput
 import com.google.android.horologist.audio.OutputSwitcher
 import com.google.android.horologist.audio.SystemAudioRepository
+import com.example.jellywrist.data.db.CollectionTrackDao
+import com.example.jellywrist.data.db.PlayableTrack
 import com.example.jellywrist.data.db.TrackDao
 import com.example.jellywrist.data.repo.AuthRepository
 import com.example.jellywrist.ui.MainActivity
@@ -28,6 +30,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -54,6 +57,8 @@ class JellyPlaybackService : MediaSessionService() {
     @Inject lateinit var queueStore: QueueStore
 
     @Inject lateinit var trackDao: TrackDao
+
+    @Inject lateinit var collectionTrackDao: CollectionTrackDao
 
     @Inject lateinit var authRepository: AuthRepository
 
@@ -113,6 +118,7 @@ class JellyPlaybackService : MediaSessionService() {
 
         restoreQueue(guarded)
         persistPeriodically(guarded)
+        dropRemovedTracks(guarded)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
@@ -127,14 +133,18 @@ class JellyPlaybackService : MediaSessionService() {
             val baseUrl = authRepository.awaitSession()?.baseUrl
 
             // Restore only on cold start (empty queue): never overwrite a queue the user
-            // just started. Only tracks still READY are replayable; the saved order is
-            // reapplied because Room does not guarantee the order of `byIds`.
+            // just started. Only tracks still READY and still kept are restored: the bytes of
+            // removed music stay until the next sync pass. The saved order is reapplied because
+            // Room does not guarantee the order of `byIds`.
             if (player.mediaItemCount == 0 && saved.trackIds.isNotEmpty() && baseUrl != null) {
+                val removed = collectionTrackDao.orphanTrackIds().toSet()
                 val byId = trackDao.byIds(saved.trackIds).associateBy { it.id }
-                val ordered = saved.trackIds.mapNotNull { byId[it] }
+                val ordered = saved.trackIds.filter { it !in removed }.mapNotNull { byId[it] }
                 val items = MediaItems.playableQueue(ordered, baseUrl, saved.lastCollectionId)
-                if (items.isNotEmpty()) {
-                    player.setMediaItems(items, saved.index.coerceIn(0, items.lastIndex), saved.positionMs)
+                // Checked again: the queries above suspend, and the user may have pressed Play.
+                if (items.isNotEmpty() && player.mediaItemCount == 0) {
+                    val resume = QueueCleanup.resumePoint(saved, items.map { it.mediaId })
+                    player.setMediaItems(items, resume.index, resume.positionMs)
                     player.prepare()
                 }
             }
@@ -149,6 +159,37 @@ class JellyPlaybackService : MediaSessionService() {
                     if (!isPlaying) persistNow(player)
                 }
             })
+        }
+    }
+
+    /**
+     * Takes music out of the queue as soon as it is removed from the watch.
+     *
+     * Without this, Home kept showing a deleted song and could still play it: the player holds
+     * what it has already loaded in memory.
+     */
+    private fun dropRemovedTracks(player: Player) {
+        serviceScope.launch {
+            var before: List<PlayableTrack>? = null
+            collectionTrackDao.observePlayable().distinctUntilChanged().collect { after ->
+                val removed = before?.let { QueueCleanup.removedTracks(it, after) }.orEmpty()
+                before = after
+                if (removed.isNotEmpty()) dropFromQueue(player, removed)
+            }
+        }
+    }
+
+    private fun dropFromQueue(player: Player, removed: Set<String>) {
+        val indices = (0 until player.mediaItemCount).filter { player.getMediaItemAt(it).mediaId in removed }
+        if (indices.isEmpty()) return
+        // From the end, so that the remaining indices stay valid.
+        indices.asReversed().forEach { player.removeMediaItem(it) }
+        if (player.mediaItemCount == 0) {
+            player.pause()
+            // The saved queue also names the collection shown on the tile.
+            appScope.launch { queueStore.clear() }
+        } else {
+            persistNow(player)
         }
     }
 

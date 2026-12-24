@@ -184,6 +184,20 @@ interface CollectionTrackDao {
     )
     fun observePinnedByState(state: TrackState): Flow<List<TrackEntity>>
 
+    /** Downloaded tracks, each with whether a pinned collection still refers to it. */
+    @Query(
+        """
+        SELECT t.id AS id, EXISTS (
+            SELECT 1 FROM collection_tracks ct
+            INNER JOIN collections c ON c.id = ct.collectionId
+            WHERE ct.trackId = t.id AND c.pinned = 1
+        ) AS kept
+        FROM tracks t
+        WHERE t.state = 'READY'
+        """,
+    )
+    fun observePlayable(): Flow<List<PlayableTrack>>
+
     /**
      * Tracks the download queue still owes: those of pinned collections, counted from the
      * states the sync pass writes.
@@ -234,6 +248,12 @@ interface CollectionTrackDao {
     @Query("DELETE FROM collection_tracks")
     suspend fun clear()
 }
+
+/** A downloaded track. [kept]: whether it belongs to at least one pinned collection. */
+data class PlayableTrack(
+    val id: String,
+    val kept: Boolean,
+)
 
 /** Precomputed per-collection track counts grouped by download state. */
 data class CollectionTrackStateCounts(
