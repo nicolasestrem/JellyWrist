@@ -109,7 +109,8 @@ class CollectionDetailViewModel internal constructor(
                 fullIndex = index,
             )
         }
-        val heroTrack = tracks.firstOrNull { it.imageTag != null } ?: tracks.firstOrNull()
+        // The ID and the tag must come from the same item, or the server has no image to send.
+        val heroTrack = tracks.firstOrNull { it.imageTag != null }
         val computedBytes = collection?.estimatedBytes?.takeIf { it > 0L }
             ?: tracks.sumOf { it.sizeBytes }
 

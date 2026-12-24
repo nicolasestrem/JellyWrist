@@ -189,6 +189,30 @@ class CollectionDetailViewModelTest {
     }
 
     @Test
+    fun `an album whose tracks have no image shows its own cover`() = runTest {
+        collectionDao.upsertAll(
+            listOf(
+                CollectionEntity(
+                    id = collectionUuid,
+                    type = CollectionType.ALBUM,
+                    name = "Album",
+                    imageTag = "album-tag",
+                ),
+            ),
+        )
+        trackDao.upsertAll(listOf(TrackEntity(id = "t1", title = "One")))
+        collectionTrackDao.insertAll(listOf(CollectionTrackEntity(collectionUuid, "t1", 0)))
+
+        createViewModel().uiState.test {
+            val state = awaitMatching { it.totalTrackCount == 1 }
+            // The tag belongs to the album: with the track's ID the server has no image to send.
+            assertEquals(collectionUuid, state.heroTrackId)
+            assertEquals("album-tag", state.heroImageTag)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `togglePinned gates Room pin and sync behind consent and schedules orphan purge on unpin`() = runTest {
         collectionDao.upsertAll(
             listOf(CollectionEntity(id = collectionUuid, type = CollectionType.PLAYLIST, name = "Roadtrip", pinned = false)),

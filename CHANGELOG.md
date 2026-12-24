@@ -109,6 +109,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   now shows the address signed in to, with its protocol.
 - **"Cannot reach server" on a slow link**: the Jellyfin SDK cut every request after 30 seconds, even one
   that was still loading. Requests now have two minutes, and the log records why one failed.
+- **Black background in the player**: a song whose cover belongs to its album, not to the file, played
+  without any picture. It now shows the album cover on Home, in the player and in the system media
+  controls, and an album page no longer asks for its cover under the wrong ID.
+- **Download percentages stuck at the start**: they changed only when a track started or ended. They now
+  move every second while music is downloading.
 - **No more freeze while the network client is built**: its TLS setup blocked the main thread for
   up to 919 ms on a watch. Every first use now happens in the background.
 - **Track counts of unopened albums and playlists**: the library asks the server for the count and
