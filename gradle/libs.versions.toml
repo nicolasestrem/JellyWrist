@@ -28,7 +28,7 @@ coil = "3.6.3"
 wearTiles = "1.6.2"
 wearOngoing = "1.1.1"
 wearProtolayout = "1.4.2"
-coreKtx = "1.19.0"
+coreKtx = "1.20.0"
 turbine = "1.2.1"
 
 [libraries]
